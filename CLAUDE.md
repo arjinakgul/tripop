@@ -1,0 +1,70 @@
+# Tripop - Geliştirme Notları
+
+## Proje
+Flutter + Flame Engine casual puzzle oyunu. 3 sütun, 3 renk kutu eşleştirme, endless/survival mod.
+
+## Tech Stack
+- Flutter 3.32.7, Dart 3.8.1
+- Flame Engine 1.35.1, flame_audio 2.11.14
+- SharedPreferences (yüksek skor, ayarlar)
+
+## Proje Yapısı
+```
+lib/
+├── main.dart                          # Giriş noktası, audio/storage init
+├── game/
+│   ├── tripop_game.dart               # Ana FlameGame — oyun mantığı + ses + parçacıklar
+│   ├── config/game_config.dart        # Sabitler ve dengeleme değerleri
+│   └── components/
+│       ├── box_component.dart         # Kutu: gradient, glow, gölge, parçacık efekti
+│       ├── column_component.dart      # Sütun: glassmorphism, uyarı pulse
+│       ├── time_bar_component.dart    # Time bar: gradient, pulse
+│       ├── score_display.dart         # Skor: sayaç animasyonu, bump efekti
+│       └── combo_display.dart         # Combo: elastic bounce, renk kademesi
+├── models/
+│   ├── enums.dart                     # BoxColor, SpecialType
+│   └── game_box.dart                  # GameBox veri modeli
+├── screens/
+│   ├── main_menu_screen.dart          # Ana menü: gradient orbs, pulse buton
+│   ├── game_screen.dart               # GameWidget + glassmorphism butonlar
+│   ├── pause_overlay.dart             # Blur + glassmorphism
+│   └── game_over_overlay.dart         # Animated entry + blur
+└── services/
+    ├── storage_service.dart           # SharedPreferences
+    └── audio_service.dart             # flame_audio entegrasyonu
+assets/audio/                          # WAV ses dosyaları
+```
+
+## Tamamlanan
+- MVP tüm mekanikleri (seç/taşı, eşleşme, patlama, yerçekimi, zincirleme, time bar)
+- Visual polish: gradient kutular, glow efekti, gölgeler, glassmorphism sütunlar
+- Parçacık efektleri (patlama sırasında renkli parçacıklar)
+- Ses efektleri (ElevenLabs SFX v2 ile üretildi: tap, deselect, drop, pop, combo, special, warning, game_over)
+- Modern UI: blur overlay'ler, gradient butonlar, animasyonlu geçişler
+- Skor sayaç animasyonu ve bump efekti
+- Full-screen layout: üst bar (skor + time bar + pause) + ekranı kaplayan sütunlar
+- Responsive boyutlandırma: boxHeight ekran boyutuna göre dinamik hesaplanıyor
+- Kutular yatay dikdörtgen (geniş/alçak, ~3:1 oran)
+- maxColumnHeight=16, warningThreshold=13
+- All Clear bonus: board tamamen boşalınca +1000 puan
+- Basılı tutma ile time bar 4x hızlandırma
+- Input queue: animasyon sırasında tap kuyruğa alınır, bitince işlenir
+- Hızlı animasyonlar (move=0.12s, pop=0.18s, gravity=0.08s)
+- App icon: Oyun içi gameplay görünümü (renkli bloklar), tüm platformlarda (iOS/Android/macOS/Web/Windows)
+
+## Yapılacak
+- Özel kutular (v1.1 — sadece enum hazır)
+- Firebase Analytics
+- Renk körü desteği (v1.1)
+- Ayarlar ekranı (ses açma/kapama zaten storage'da)
+
+## Notlar
+- Arka plan rengi: 0xFF0f0f23 (derin lacivert)
+- Kutular gradient + glass shine + drop shadow
+- Overlay'ler BackdropFilter blur + glassmorphism panel
+- Time bar dolmak üzereyken pulse efekti
+- Sütun 13+ kutuyken kırmızı pulse uyarısı
+- Kutu boyutları tamamen responsive (boxWidth = sütun genişliği - padding, boxHeight = sütun yüksekliği / maxRows - gap)
+- Basılı tutma herhangi bir sütuna dokunarak aktifleşir, bırakınca durur
+- Ses efektleri soft/minimal tarzda — select, deselect, drop ayrı sesler; match ve special patlama farklı sesler
+- App icon kaynak dosyası: tripop_app_icon.png (430x430, proje kökünde)
