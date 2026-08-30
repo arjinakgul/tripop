@@ -166,6 +166,13 @@ func _move_box(from_col: int, to_col: int) -> void:
 		return
 
 	selected_column = -1
+
+	# The selected column can empty out between the two taps — a pushed-in row
+	# can cascade its contents away while the selection still points at it.
+	# Dropping this guard crashes on pop_back(); the soak test found it.
+	if columns[from_col].is_empty():
+		return
+
 	var box: BoxData = columns[from_col].pop_back()
 	columns[to_col].append(box)
 	_emit({

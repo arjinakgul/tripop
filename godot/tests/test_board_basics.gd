@@ -91,3 +91,15 @@ func test_time_bar_duration_curve() -> void:
 	near(b.time_bar_duration(), 1.5, 0.001, "floor")
 	b.total_rows_added = 500
 	near(b.time_bar_duration(), 1.5, 0.001, "never drops below the floor")
+
+func test_moving_from_a_column_that_emptied_under_the_selection() -> void:
+	# Select a column, then let a pushed-in row cascade its contents away before
+	# the second tap lands. The move must be a no-op, not a crash.
+	var b := board_from([[0, 0], [5, 6], [7, 8]])
+	b.tap_column(0)
+	eq(b.selected_column, 0, "column 0 is selected")
+	b.columns[0].clear()          # stand-in for a cascade that emptied it
+	var e := b.tap_column(1)
+	eq(b.selected_column, -1, "the selection clears")
+	eq(count_events(e, "move"), 0, "nothing moved")
+	eq(colors_of(b, 1), [5, 6], "the target is untouched")
