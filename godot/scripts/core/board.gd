@@ -208,7 +208,13 @@ func _add_row_internal() -> void:
 		var color_id := _rng.randi_range(0, color_count - 1)
 		var box := BoxData.new(color_id, _roll_special())
 		columns[c].push_front(box)
-		new_cells.append({"col": c, "uid": box.uid, "color": color_id, "special": box.special})
+		# Carry the box itself: the view replays this event after the board has
+		# already resolved the whole cascade, so it cannot look the box up by
+		# index any more.
+		new_cells.append({
+			"col": c, "uid": box.uid, "color": color_id,
+			"special": box.special, "box": box,
+		})
 	_emit({"t": E_ROW_ADD, "cells": new_cells})
 
 	# A pushed-in row never feeds the consecutive-move streak.

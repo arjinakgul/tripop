@@ -9,6 +9,9 @@ func test_add_row_pushes_in_from_the_bottom() -> void:
 	eq(colors_of(b, 0).slice(1), before, "the old boxes moved up, order intact")
 	eq(count_events(e, "row_add"), 1, "one row_add event")
 	eq(first_event(e, "row_add")["cells"].size(), 3, "one new box per column")
+	for cell in first_event(e, "row_add")["cells"]:
+		ok(cell["box"] is BoxData, "each cell carries the box the view must build")
+		ok(cell["box"].uid == cell["uid"], "and its uid matches")
 	eq(b.total_rows_added, 1, "counter advanced")
 
 func test_add_row_into_a_full_column_ends_the_game() -> void:

@@ -22,8 +22,10 @@ Juice="*res://scripts/autoload/juice.gd"
 
 [display]
 
-window/size/viewport_width=1080
-window/size/viewport_height=1920
+; Matches Flutter's logical-pixel canvas (iPhone 14 point size) so every
+; layout constant ported from the Dart source keeps its exact proportions.
+window/size/viewport_width=390
+window/size/viewport_height=844
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
