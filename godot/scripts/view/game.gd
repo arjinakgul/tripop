@@ -59,6 +59,8 @@ func configure(p_columns: int, p_colors: int) -> void:
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
 	var background := ColorRect.new()
 	var bg_material := ShaderMaterial.new()
 	bg_material.shader = load("res://shaders/background.gdshader")
@@ -132,8 +134,8 @@ func _build_layout() -> void:
 	_pause_button.position = Vector2(view.x - 56.0, top_padding + 2.0)
 
 	_score_display.position = Vector2(20.0, top_padding)
-	# Stop the personal-best figure from crowding the pause button.
-	_score_display.size = Vector2(view.x - 96.0, 34.0)
+	# Reserve the pause button's corner: a five-figure best used to run into it.
+	_score_display.size = Vector2(view.x - 128.0, 34.0)
 	_score_display.high_score = board.high_score if board != null else Storage.high_score
 
 	_time_bar.position = Vector2(0.0, time_bar_y)
@@ -192,7 +194,13 @@ func _resync() -> void:
 # Input
 # =============================================================================
 
-func _unhandled_input(event: InputEvent) -> void:
+## Touch is handled here rather than in _unhandled_input.
+##
+## This node is a full-screen Control, and a Control with the default
+## MOUSE_FILTER_STOP consumes pointer events during the GUI pass — so
+## _unhandled_input is never reached and the game does not respond to touch at
+## all. The pause button is a child Control and still takes its own taps first.
+func _gui_input(event: InputEvent) -> void:
 	if _paused or _finished:
 		return
 	if event is InputEventScreenTouch:
@@ -205,6 +213,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				accept_event()
 		else:
 			_holding = false
+			accept_event()
 
 func _column_at(viewport_point: Vector2) -> int:
 	var local: Vector2 = _board_layer.get_global_transform().affine_inverse() * viewport_point

@@ -46,11 +46,30 @@ func _make(font_size: int, spacing: float) -> Label:
 	add_child(label)
 	return label
 
+## Soft radial falloff. Stacked flat circles read as a muddy disc behind the
+## text rather than as light.
 func _draw_glow() -> void:
-	_glow.draw_circle(Vector2.ZERO, _glow_radius, Color(
-		_glow_color.r, _glow_color.g, _glow_color.b, 0.20))
-	_glow.draw_circle(Vector2.ZERO, _glow_radius * 0.62, Color(
-		_glow_color.r, _glow_color.g, _glow_color.b, 0.18))
+	var r := _glow_radius * 2.2
+	_glow.draw_texture_rect(_glow_texture(), Rect2(-Vector2(r, r), Vector2(r, r) * 2.0),
+		false, Color(_glow_color.r, _glow_color.g, _glow_color.b, 0.55))
+
+static var _glow_tex: GradientTexture2D
+
+static func _glow_texture() -> GradientTexture2D:
+	if _glow_tex == null:
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+		gradient.colors = PackedColorArray([
+			Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.22), Color(1, 1, 1, 0.0),
+		])
+		_glow_tex = GradientTexture2D.new()
+		_glow_tex.gradient = gradient
+		_glow_tex.fill = GradientTexture2D.FILL_RADIAL
+		_glow_tex.fill_from = Vector2(0.5, 0.5)
+		_glow_tex.fill_to = Vector2(1.0, 0.5)
+		_glow_tex.width = 128
+		_glow_tex.height = 128
+	return _glow_tex
 
 func show_combo(count: int, bonus: int) -> void:
 	var tier: int = clampi(count - 2, 0, TIER_COLORS.size() - 1)

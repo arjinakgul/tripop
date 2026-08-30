@@ -9,9 +9,6 @@ const PANEL_PAD := 10.0    ## quad margin so the glow can spill outside
 
 static var _shader: Shader = preload("res://shaders/column.gdshader")
 
-signal pressed(column_index: int)
-signal hold_changed(is_holding: bool)
-
 var column_index := 0
 var column_size := Vector2(120.0, 700.0)
 var box_height := 34.0
@@ -22,7 +19,6 @@ var _material: ShaderMaterial
 var _phase := 0.0
 var _selected := false
 var _warning := false
-var _touch_index := -1
 
 func setup(index: int, width: float, height: float, p_box_height: float) -> void:
 	column_index = index
@@ -152,17 +148,3 @@ func clear_boxes() -> void:
 	for b in boxes:
 		b.queue_free()
 	boxes.clear()
-
-# =============================================================================
-# Touch — the whole column is the hit target, including empty space above it.
-# =============================================================================
-
-func hit_test(local_point: Vector2) -> bool:
-	return Rect2(Vector2.ZERO, column_size).has_point(local_point)
-
-func begin_press() -> void:
-	pressed.emit(column_index)
-	hold_changed.emit(true)
-
-func end_press() -> void:
-	hold_changed.emit(false)

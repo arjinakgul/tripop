@@ -39,10 +39,25 @@ func _run() -> void:
 	if game == null:
 		_failures.append("the game screen never appeared")
 	else:
+		# Prove touch reaches the board before relying on it for anything else.
+		# Without this the tap loop below silently does nothing and every later
+		# assertion passes trivially — which is exactly what happened once.
+		_tap_column(game, 0)
+		await _settle(10)
+		if game.board.selected_column != 0:
+			_failures.append("a touch on column 0 did not select it — input is not reaching the board")
+		_tap_column(game, 0)
+		await _settle(10)
+		if game.board.selected_column != -1:
+			_failures.append("tapping the selected column again did not deselect it")
+
+		var boxes_before: int = _total_boxes(game)
 		for i in 26:
 			_tap_column(game, i % game.column_count)
 			await _settle(9)
 			_check_view_matches_board(game, "after tap %d" % i)
+		if _total_boxes(game) == boxes_before and game.board.score == 0:
+			_failures.append("26 taps changed nothing on the board")
 		await _shoot("03-game-played")
 
 		# The pause modal, over a live board.
@@ -61,14 +76,56 @@ func _run() -> void:
 			_check_view_matches_board(game, "after a pushed row")
 		await _shoot("04-rows-added")
 
-		# Drive to game over and capture the overlay.
+		# Exercise the feedback paths that ordinary play rarely reaches in a
+		# short run: the combo banner and the frozen time bar.
+		await _apply_and_shoot(game, {"t": Board.E_COMBO, "count": 3, "bonus": 200},
+			"05-combo")
+		await _apply_and_shoot(game,
+			{"t": Board.E_FREEZE, "duration": GameConfig.TIME_FREEZER_DURATION},
+			"06-time-frozen")
+		game._frozen_remaining = 0.0
+		game._time_bar.set_frozen(false)
+
+		# Drive to game over and capture the overlay. Pushing a row while the
+		# previous timeline is still playing queues it, so after the board is
+		# over there is still a backlog to drain before the overlay appears.
 		var guard := 0
-		while not game.board.is_game_over and guard < 90:
+		while not game.board.is_game_over and guard < 120:
 			guard += 1
 			game._run_timeline(game.board.add_row())
 			await _settle(14)
-		await _settle(70)
-		await _shoot("05-game-over")
+		if not game.board.is_game_over:
+			_failures.append("could not drive the board to game over")
+		if not await _wait_until(func() -> bool:
+				return _find_overlay(game, "replay_pressed") != null, 900):
+			_failures.append("the game-over overlay never appeared")
+		await _settle(45)
+		await _shoot("07-game-over")
+
+		# Replay must return a clean, playable board rather than a half-torn-down
+		# one. This is the path a player hits every single run.
+		var overlay := _find_overlay(game, "replay_pressed")
+		if overlay != null:
+			overlay.emit_signal("replay_pressed")
+			await _settle(60)
+			if game.board.is_game_over:
+				_failures.append("replay left the board in a game-over state")
+			if game._overlays.get_child_count() > 0:
+				_failures.append("replay left %d overlay(s) on screen"
+					% game._overlays.get_child_count())
+			if game.board.score != 0:
+				_failures.append("replay kept the old score (%d)" % game.board.score)
+			_check_view_matches_board(game, "after replay")
+			for c in game._columns.size():
+				if game._columns[c].boxes.size() != GameConfig.INITIAL_ROWS:
+					_failures.append("after replay column %d has %d boxes, expected %d"
+						% [c, game._columns[c].boxes.size(), GameConfig.INITIAL_ROWS])
+			# And it must still respond to input.
+			_tap_column(game, 0)
+			await _settle(12)
+			if game.board.selected_column != 0:
+				_failures.append("the board stopped responding to taps after replay")
+			await _shoot("08-after-replay")
 
 	if _failures.is_empty():
 		print("SCREENSHOTS OK -> %s" % _out_dir)
@@ -77,6 +134,32 @@ func _run() -> void:
 		for f in _failures:
 			print("SCREENSHOT FAILURE: %s" % f)
 		get_tree().quit(1)
+
+## Feeds one event straight into the view, for states a short run rarely reaches.
+func _apply_and_shoot(game: Node, event: Dictionary, name: String) -> void:
+	await game._apply(event)
+	await _settle(30)
+	await _shoot(name)
+
+## Polls `condition` for up to `max_frames`. Returns whether it came true.
+func _wait_until(condition: Callable, max_frames: int) -> bool:
+	for _i in max_frames:
+		if condition.call():
+			return true
+		await get_tree().process_frame
+	return false
+
+func _total_boxes(game: Node) -> int:
+	var n := 0
+	for c in game.board.columns:
+		n += c.size()
+	return n
+
+func _find_overlay(game: Node, signal_name: String) -> Node:
+	for node in game._overlays.get_children():
+		if node.has_signal(signal_name):
+			return node
+	return null
 
 func _settle(frames: int) -> void:
 	for _i in frames:
