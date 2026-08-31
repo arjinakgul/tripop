@@ -58,6 +58,28 @@ assets/audio/                          # WAV ses dosyaları
 - Renk körü desteği (v1.1)
 - Ayarlar ekranı (ses açma/kapama zaten storage'da)
 
+## Godot 4.7 Portu (godot/)
+Oyun Godot 4.7.2'ye taşındı — Flutter projesi karşılaştırma için yerinde duruyor.
+Detaylar ve App Store Connect adımları için `godot/README.md`.
+
+- Kurallar `godot/scripts/core/board.gd` içinde saf mantık (node/timer/callback yok);
+  senkron çözülüp bir olay listesi döndürüyor, view bunu tween zaman çizelgesi olarak oynatıyor.
+  Flutter'daki `isAnimating` kilitlenmesi bu yapıda mümkün değil.
+- Export: `./godot/export_ios.sh` -> `build/ios/tripop.xcodeproj` -> Xcode'ta Archive.
+  Her yüklemeden önce `export_presets.cfg` içindeki `application/version` artırılmalı.
+  Godot 4.7.2 + eşleşen export template'leri gerekli.
+- Testler: `GODOT=... ./godot/run_tests.sh` (47 test / 225K assertion, soak dahil)
+  ve `GODOT=... ./godot/run_visual_tests.sh` (gerçek sahneyi render edip ekran görüntüsü alır).
+- Renderer bilerek GL Compatibility — Mobile renderer A12 şartı koyup
+  iPhone X/8/7'de kurulumu engelliyor.
+- Godot'ta eklenenler: screen shake, hit-stop, squash-stretch, skor popup'ları,
+  shockwave halkaları, titreşim, arka plana alınca otomatik duraklatma.
+- Oyun tek modda: 4 sütun / 4 renk. Menüde seçici yok, sadece OYNA.
+- Tasarım eklemeleri: kalınlaştırılmış time bar (6px -> 11px, alt safe area'nın üstünde),
+  renk körü modu (kutulara daire/üçgen/kare/elmas sembolü, ayarlardan açılıyor).
+- Dikkat: yüksek skorlar sıfırlanıyor (NSUserDefaults -> user://tripop.cfg),
+  iOS minimum 12'den 14'e çıkıyor, indirme boyutu ~35-45 MB'a çıkıyor.
+
 ## Notlar
 - Arka plan rengi: 0xFF0f0f23 (derin lacivert)
 - Kutular gradient + glass shine + drop shadow

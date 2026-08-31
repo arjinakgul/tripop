@@ -1,0 +1,53 @@
+; Engine configuration file.
+; Tripop — Godot 4.7 port of the Flutter/Flame original.
+
+config_version=5
+
+[application]
+
+config/name="Tripop"
+config/description="Match, pop, survive. 3 columns, 3 colors, endless."
+config/version="1.1.0"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.058823529, 0.058823529, 0.13725491, 1)
+boot_splash/show_image=false
+config/icon="res://assets/icons/icon_1024.png"
+
+[autoload]
+
+Storage="*res://scripts/autoload/storage.gd"
+Sfx="*res://scripts/autoload/sfx.gd"
+Juice="*res://scripts/autoload/juice.gd"
+
+[display]
+
+; Matches Flutter's logical-pixel canvas (iPhone 14 point size) so every
+; layout constant ported from the Dart source keeps its exact proportions.
+window/size/viewport_width=390
+window/size/viewport_height=844
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
+window/vsync/vsync_mode=1
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+
+; GL Compatibility, not the Vulkan-based "mobile" renderer. The mobile renderer
+; makes Godot stamp iphone-ipad-minimum-performance-a12 into
+; UIRequiredDeviceCapabilities, which blocks installation on A11 and older —
+; iPhone X, 8 and 7 would lose the app on update. The Flutter build targets
+; iOS 12 and runs on all of them. This is a 2D puzzle game; OpenGL ES 3 is
+; ample, and it is lighter on battery.
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.058823529, 0.058823529, 0.13725491, 1)
+textures/vram_compression/import_etc2_astc=true
+
+[physics]
+
+common/physics_ticks_per_second=60
