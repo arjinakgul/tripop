@@ -15,6 +15,11 @@ const BOX_COLORS: Array[Color] = [
 	Color("#8B5CF6"), # purple
 ]
 
+## The shipped mode. The Board still takes these as parameters so the tests can
+## exercise other shapes, but the game only ever builds this one.
+const COLUMN_COUNT := 4
+const COLOR_COUNT := 4
+
 ## Board rules
 const MAX_COLUMN_HEIGHT := 16
 const MATCH_REQUIRED := 3

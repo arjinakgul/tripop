@@ -9,8 +9,6 @@ var high_score: int = 0
 var sound_enabled: bool = true
 var haptics_enabled: bool = true
 var ftue_completed: bool = false
-var last_column_count: int = 3
-var last_color_count: int = 3
 
 var _config := ConfigFile.new()
 var _dirty := false
@@ -30,16 +28,12 @@ func load_all() -> void:
 	ftue_completed = _config.get_value("progress", "ftue_completed", false)
 	sound_enabled = _config.get_value("settings", "sound_enabled", true)
 	haptics_enabled = _config.get_value("settings", "haptics_enabled", true)
-	last_column_count = _config.get_value("settings", "column_count", 3)
-	last_color_count = _config.get_value("settings", "color_count", 3)
 
 func save_now() -> void:
 	_config.set_value("progress", "high_score", high_score)
 	_config.set_value("progress", "ftue_completed", ftue_completed)
 	_config.set_value("settings", "sound_enabled", sound_enabled)
 	_config.set_value("settings", "haptics_enabled", haptics_enabled)
-	_config.set_value("settings", "column_count", last_column_count)
-	_config.set_value("settings", "color_count", last_color_count)
 	_config.save(SAVE_PATH)
 	_dirty = false
 
@@ -70,11 +64,6 @@ func set_sound_enabled(value: bool) -> void:
 
 func set_haptics_enabled(value: bool) -> void:
 	haptics_enabled = value
-	save_soon()
-
-func remember_mode(column_count: int, color_count: int) -> void:
-	last_column_count = column_count
-	last_color_count = color_count
 	save_soon()
 
 func _notification(what: int) -> void:

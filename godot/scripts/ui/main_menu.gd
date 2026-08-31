@@ -1,18 +1,18 @@
 extends Control
-## Title screen: logo, column and colour pickers, play, best score, settings.
+## Title screen. One decision to make: play.
+##
+## The column and colour pickers are gone — the game ships as 4x4 — so the
+## screen is built around the logo and a single large button, with a live row of
+## real game boxes standing in for the artwork the pickers used to occupy.
 
-signal play_pressed(column_count: int, color_count: int)
+signal play_pressed()
 
-var _columns := 3
-var _colors := 3
-var _column_picker: Control
-var _color_picker: Control
+const LOGO_COLORS: Array[Color] = [
+	Color("#3B82F6"), Color("#5B7BF6"), Color("#8B5CF6"),
+	Color("#EF4444"), Color("#F27C25"), Color("#F59E0B"),
+]
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	_columns = Storage.last_column_count
-	_colors = Storage.last_color_count
-
 	var background := ColorRect.new()
 	var material := ShaderMaterial.new()
 	material.shader = load("res://shaders/background.gdshader")
@@ -36,41 +36,33 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 0)
 	margin.add_child(column)
 
-	column.add_child(_flex(2))
+	column.add_child(_flex(3))
 	column.add_child(_logo())
 	column.add_child(_gap(10))
 	column.add_child(UiKit.label("MATCH • POP • SURVIVE", 13, Color(1, 1, 1, 0.35), 4))
 	column.add_child(_flex(2))
 
-	_column_picker = _picker("SÜTUN", [3, 4, 5], _columns,
-		func(v: int) -> void: _columns = v)
-	column.add_child(_column_picker)
-	column.add_child(_gap(14))
-	_color_picker = _picker("RENK", [3, 4, 5], _colors,
-		func(v: int) -> void: _colors = v)
-	column.add_child(_color_picker)
-
-	column.add_child(_gap(30))
+	# A row of real game boxes, so the menu shows what the game looks like.
+	column.add_child(_box_showcase())
+	column.add_child(_flex(2))
 
 	var play := UiKit.button("OYNA", UiKit.ACCENT)
-	play.custom_minimum_size = Vector2(220, 62)
-	play.add_theme_font_size_override("font_size", 22)
+	play.custom_minimum_size = Vector2(240, 68)
+	play.add_theme_font_size_override("font_size", 24)
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	play.pressed.connect(func() -> void:
-		Storage.remember_mode(_columns, _colors)
-		play_pressed.emit(_columns, _colors))
+	play.pressed.connect(func() -> void: play_pressed.emit())
 	column.add_child(play)
 	_breathe(play)
 
-	column.add_child(_gap(34))
+	column.add_child(_gap(28))
 	if Storage.high_score > 0:
 		column.add_child(_best_badge(Storage.high_score))
+	else:
+		column.add_child(UiKit.label("Üç aynı rengi üst üste getir", 14,
+			Color(1, 1, 1, 0.32), 0, false))
 	column.add_child(_flex(1))
 
-	# Settings sits in the top-right corner, outside the centred column.
 	var settings := UiKit.icon_button("settings")
-	# Positioned directly, with default top-left anchors: combining an anchor
-	# preset with a manual position pushes the button off-screen.
 	settings.position = Vector2(get_viewport_rect().size.x - 56.0, _safe_top() + 8.0)
 	settings.pressed.connect(_open_settings)
 	add_child(settings)
@@ -98,19 +90,14 @@ func _flex(stretch: int) -> Control:
 	c.size_flags_stretch_ratio = float(stretch)
 	return c
 
-## "TRIPOP" in the three box colours — the logo is the game's palette.
+## "TRIPOP" in the box palette — the logo is the game's colours.
 func _logo() -> Control:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 0)
 	var letters := "TRIPOP"
-	var palette := [
-		Color("#3B82F6"), Color("#5B7BF6"), Color("#8B5CF6"),
-		Color("#EF4444"), Color("#F27C25"), Color("#F59E0B"),
-	]
 	for i in letters.length():
-		var l := UiKit.label(letters[i], 62, palette[i], 4)
-		l.add_theme_constant_override("outline_size", 0)
+		var l := UiKit.label(letters[i], 62, LOGO_COLORS[i], 4)
 		row.add_child(l)
 		# Each letter drifts on its own phase, so the title never sits still.
 		var tween := l.create_tween().set_loops()
@@ -121,61 +108,36 @@ func _logo() -> Control:
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).as_relative()
 	return row
 
-func _picker(title: String, values: Array, selected: int, on_change: Callable) -> Control:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
+## Four boxes drawn with the real in-game shader, bobbing gently. Shows a new
+## player what they are about to match before they press anything.
+func _box_showcase() -> Control:
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(0, 86)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var label := UiKit.label(title, 11, Color(1, 1, 1, 0.4), 3)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label.custom_minimum_size = Vector2(56, 0)
-	row.add_child(label)
+	var host := Node2D.new()
+	holder.add_child(host)
 
-	var group := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(1, 1, 1, 0.06)
-	style.set_corner_radius_all(14)
-	style.border_color = Color(1, 1, 1, 0.08)
-	style.set_border_width_all(1)
-	style.set_content_margin_all(4)
-	group.add_theme_stylebox_override("panel", style)
-	row.add_child(group)
+	var box_w := 62.0
+	var box_h := 34.0
+	var spacing := 10.0
+	var total := float(GameConfig.COLOR_COUNT) * box_w + float(GameConfig.COLOR_COUNT - 1) * spacing
 
-	var options := HBoxContainer.new()
-	options.add_theme_constant_override("separation", 0)
-	group.add_child(options)
+	holder.resized.connect(func() -> void:
+		host.position = Vector2((holder.size.x - total) * 0.5, 20.0))
 
-	var buttons: Array[Button] = []
-	for value in values:
-		var b := Button.new()
-		b.text = str(value)
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(48, 38)
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_override("font", Theme_.bold())
-		b.add_theme_font_size_override("font_size", 16)
-		_style_option(b, value == selected)
-		b.pressed.connect(func() -> void:
-			Sfx.play("tap", 0.7)
-			Juice.light_tap()
-			on_change.call(value)
-			for other in buttons:
-				_style_option(other, other.text == str(value))
-			UiKit._scale_to(b, Vector2.ONE, 0.2, Tween.TRANS_BACK)
-			b.scale = Vector2(0.9, 0.9))
-		options.add_child(b)
-		buttons.append(b)
-	return row
-
-func _style_option(b: Button, selected: bool) -> void:
-	b.add_theme_color_override("font_color",
-		Color.WHITE if selected else Color(1, 1, 1, 0.4))
-	for state in ["normal", "hover", "pressed", "focus"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(UiKit.ACCENT.r, UiKit.ACCENT.g, UiKit.ACCENT.b, 0.85) \
-			if selected else Color(0, 0, 0, 0)
-		style.set_corner_radius_all(10)
-		b.add_theme_stylebox_override(state, style)
+	for i in GameConfig.COLOR_COUNT:
+		var node := BoxNode.new()
+		host.add_child(node)
+		node.setup(BoxData.new(i), box_w, box_h)
+		node.position = Vector2(float(i) * (box_w + spacing), 0.0)
+		var tween := node.create_tween().set_loops()
+		tween.tween_interval(float(i) * 0.14)
+		tween.tween_property(node, "position:y", -9.0, 0.8) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).as_relative()
+		tween.tween_property(node, "position:y", 9.0, 0.8) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).as_relative()
+	return holder
 
 func _best_badge(value: int) -> Control:
 	var badge := PanelContainer.new()

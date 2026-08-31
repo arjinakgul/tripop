@@ -21,9 +21,9 @@ func _show_menu() -> void:
 	_swap(load("res://scenes/main_menu.tscn").instantiate())
 	_current.play_pressed.connect(_start_game)
 
-func _start_game(columns: int, colors: int) -> void:
+func _start_game() -> void:
 	var game: Control = load("res://scenes/game.tscn").instantiate()
-	game.configure(columns, colors)
+	game.configure(GameConfig.COLUMN_COUNT, GameConfig.COLOR_COUNT)
 	_swap(game)
 	_current.exit_to_menu.connect(_show_menu)
 

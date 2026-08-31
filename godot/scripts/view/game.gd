@@ -20,8 +20,8 @@ const MIN_SAFE_TOP := 12.0
 const TIMELINE_WATCHDOG := 8.0
 
 var board: Board
-var column_count := 3
-var color_count := 3
+var column_count := GameConfig.COLUMN_COUNT
+var color_count := GameConfig.COLOR_COUNT
 
 var _columns: Array[ColumnNode] = []
 var _board_layer: Node2D

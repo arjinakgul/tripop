@@ -25,10 +25,6 @@ func _run() -> void:
 	await _settle(45)
 	await _shoot("01-menu")
 
-	# Pick 4 columns / 4 colours so the shot exercises more than the defaults.
-	_press_button_with_text(main, "4")
-	await _settle(12)
-
 	if not _press_button_with_text(main, "OYNA"):
 		_failures.append("could not find the OYNA button on the menu")
 	await _settle(50)
