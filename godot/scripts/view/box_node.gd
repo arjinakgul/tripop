@@ -87,7 +87,7 @@ func _draw_icon() -> void:
 func _draw_color_shape() -> void:
 	var r: float = box_size.y * 0.21
 	var c := Vector2(maxf(box_size.x * 0.14, r + 6.0), box_size.y * 0.5)
-	var ink := Color(1, 1, 1, 0.72)
+	var ink := Color(1, 1, 1, 0.78)
 	var width: float = maxf(r * 0.34, 1.4)
 
 	match GameConfig.BOX_SHAPES[data.color_id]:

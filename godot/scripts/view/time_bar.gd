@@ -53,8 +53,10 @@ func _draw() -> void:
 	var track := Rect2(PADDING, 0.0, bar_width, HEIGHT)
 	# A visible empty track, so the remaining time reads as a proportion rather
 	# than as a bar floating in the dark.
-	_capsule(track.grow(1.0), Color(1, 1, 1, 0.10), Color(1, 1, 1, 0.10), radius + 1.0)
-	_capsule(track, Color(0.05, 0.05, 0.11, 0.85), Color(0.05, 0.05, 0.11, 0.85), radius)
+	var rim := Theming.outline(0.16)
+	var well := Theming.surface(0.16 if Theming.current.is_light else 0.10)
+	_capsule(track.grow(1.0), rim, rim, radius + 1.0)
+	_capsule(track, well, well, radius)
 
 	if _frozen:
 		_capsule(track, Color("#74B9FF"), Color("#0984E3"), radius)

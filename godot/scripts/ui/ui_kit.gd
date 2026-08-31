@@ -2,8 +2,10 @@ class_name UiKit
 extends RefCounted
 ## Shared widget builders so every screen looks like the same app.
 
-const ACCENT := Color("#3B82F6")
-const ACCENT_DARK := Color("#2563EB")
+## Accent now comes from the active theme; kept as a helper so callers read the
+## same way they always did.
+static func accent() -> Color:
+	return Theming.current.accent
 
 ## Makes `c` cover the viewport and keep covering it after a rotation or resize.
 ## Anchors alone are not enough: a Control whose parent is a CanvasLayer or a
@@ -36,13 +38,14 @@ class _ViewportFitter extends Node:
 		target.position = Vector2.ZERO
 		target.size = target.get_viewport_rect().size
 
-static func glass_style(radius: int = 24, alpha: float = 0.93) -> StyleBoxFlat:
+static func glass_style(radius: int = 24, alpha: float = 0.94) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.118, 0.118, 0.263, alpha)
+	var panel := Theming.current.panel
+	style.bg_color = Color(panel.r, panel.g, panel.b, alpha)
 	style.set_corner_radius_all(radius)
-	style.border_color = Color(1, 1, 1, 0.16)
+	style.border_color = Theming.outline(0.16)
 	style.set_border_width_all(1)
-	style.shadow_color = Color(0, 0, 0, 0.45)
+	style.shadow_color = Color(0, 0, 0, 0.30 if Theming.current.is_light else 0.45)
 	style.shadow_size = 18
 	style.shadow_offset = Vector2(0, 8)
 	style.content_margin_left = 26
@@ -131,13 +134,14 @@ static func icon_button(kind: String) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	for state in ["normal", "hover", "pressed", "focus"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color(1, 1, 1, 0.12 if state == "pressed" else 0.08)
+		style.bg_color = Theming.surface(0.14 if state == "pressed" else 0.09)
 		style.set_corner_radius_all(10)
-		style.border_color = Color(1, 1, 1, 0.08)
+		style.border_color = Theming.outline(0.10)
 		style.set_border_width_all(1)
 		b.add_theme_stylebox_override(state, style)
 	var glyph := _IconGlyph.new()
 	glyph.kind = kind
+	glyph.color = Theming.text(0.55)
 	glyph.set_anchors_preset(Control.PRESET_FULL_RECT)
 	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(glyph)
@@ -145,7 +149,11 @@ static func icon_button(kind: String) -> Button:
 	return b
 
 ## The frosted backdrop used behind modal panels.
-static func backdrop(tint: Color = Color(0, 0, 0, 0.55)) -> Control:
+## Frosted modal backdrop. Pass only the strength; the tint follows the theme,
+## because a black scrim over a light scheme looks like a rendering fault.
+static func backdrop(strength: float = 0.55) -> Control:
+	var scrim := Theming.current.scrim
+	var tint := Color(scrim.r, scrim.g, scrim.b, strength)
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 

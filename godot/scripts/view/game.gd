@@ -46,6 +46,8 @@ var _last_score_delta := 0
 var _needs_resync := false
 
 var _pause_button: Button
+var _background: ColorRect
+var _bg_material: ShaderMaterial
 var _board_origin := Vector2.ZERO
 var _layout_size := Vector2.ZERO
 
@@ -65,7 +67,8 @@ func _ready() -> void:
 	var background := ColorRect.new()
 	var bg_material := ShaderMaterial.new()
 	bg_material.shader = load("res://shaders/background.gdshader")
-	bg_material.set_shader_parameter("orb_strength", 0.6)
+	_background = background
+	_bg_material = bg_material
 	background.material = bg_material
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,6 +107,37 @@ func _ready() -> void:
 
 	get_viewport().size_changed.connect(_on_viewport_resized)
 	Storage.display_settings_changed.connect(_on_display_settings_changed)
+	Theming.changed.connect(apply_theme)
+
+## Restyles a run in progress. The theme can be changed from the pause menu, and
+## rebuilding the screen there would throw the run away — so everything that
+## carries a colour is updated in place and the boxes are rebuilt from the board.
+func apply_theme() -> void:
+	if _bg_material != null:
+		Theming.style_background(_bg_material, 0.6,
+			get_viewport_rect().size.x / maxf(get_viewport_rect().size.y, 1.0))
+	for column in _columns:
+		column.apply_theme()
+	if _time_bar != null:
+		_time_bar.queue_redraw()
+	_restyle_hud()
+	_on_display_settings_changed()
+
+## The score labels and pause glyph bake their colours in, so they are rebuilt.
+func _restyle_hud() -> void:
+	if _score_display != null:
+		var best := _score_display.high_score
+		_score_display.queue_free()
+		_score_display = ScoreDisplay.new()
+		add_child(_score_display)
+		_score_display.high_score = best
+		_score_display.reset(board.score if board != null else 0)
+	if _pause_button != null:
+		_pause_button.queue_free()
+		_pause_button = UiKit.icon_button("pause")
+		_pause_button.pressed.connect(pause_game)
+		add_child(_pause_button)
+	_build_layout_positions()
 
 ## Boxes are built once, so a display setting change means rebuilding them.
 ## Deferred if a timeline is mid-flight: resyncing then would throw away the
@@ -139,36 +173,52 @@ func _safe_area_top() -> float:
 	return maxf(float(safe.position.y) * scale_y, MIN_SAFE_TOP)
 
 ## Ported verbatim from TripopGame.onLoad so the proportions testers know survive.
-func _build_layout() -> void:
+func _geometry() -> Dictionary:
 	var view := get_viewport_rect().size
-	_layout_size = view
-
 	var top_padding := _safe_area_top() + 10.0
 	var time_bar_y := view.y - BOTTOM_PADDING - _safe_area_bottom() - TimeBar.HEIGHT
 	var play_area := time_bar_y - top_padding - TIME_BAR_GAP
 	var header_height := play_area / float(GameConfig.MAX_COLUMN_HEIGHT + 1)
-	var columns_top := top_padding + header_height
 	var column_height := play_area - header_height
-	var box_height := column_height / float(GameConfig.MAX_COLUMN_HEIGHT) - BoxNode.GAP
-	var column_width := (view.x - SIDE_PADDING * 2.0
-		- ColumnNode.SPACING * float(column_count - 1)) / float(column_count)
+	return {
+		"view": view,
+		"top_padding": top_padding,
+		"time_bar_y": time_bar_y,
+		"columns_top": top_padding + header_height,
+		"column_height": column_height,
+		"box_height": column_height / float(GameConfig.MAX_COLUMN_HEIGHT) - BoxNode.GAP,
+		"column_width": (view.x - SIDE_PADDING * 2.0
+			- ColumnNode.SPACING * float(column_count - 1)) / float(column_count),
+	}
 
-	_pause_button.position = Vector2(view.x - 56.0, top_padding + 2.0)
+func _build_layout() -> void:
+	_build_layout_positions()
+	_rebuild_columns()
 
-	_score_display.position = Vector2(20.0, top_padding)
+## Positions the HUD. Safe to call on its own after the HUD nodes are replaced.
+func _build_layout_positions() -> void:
+	var g := _geometry()
+	var view: Vector2 = g["view"]
+	_layout_size = view
+
+	_pause_button.position = Vector2(view.x - 56.0, g["top_padding"] + 2.0)
+
+	_score_display.position = Vector2(20.0, g["top_padding"])
 	# Reserve the pause button's corner: a five-figure best used to run into it.
 	_score_display.size = Vector2(view.x - 128.0, 34.0)
 	_score_display.high_score = board.high_score if board != null else Storage.high_score
 
-	_time_bar.position = Vector2(0.0, time_bar_y)
+	_time_bar.position = Vector2(0.0, g["time_bar_y"])
 	_time_bar.setup(view.x)
 
-	_combo.position = Vector2(view.x * 0.5, columns_top + column_height * 0.3)
+	_combo.position = Vector2(view.x * 0.5,
+		g["columns_top"] + g["column_height"] * 0.3)
 
 	_board_origin = Vector2.ZERO
 	_board_layer.position = _board_origin
 
-	# Rebuild the columns at the new geometry.
+func _rebuild_columns() -> void:
+	var g := _geometry()
 	for column in _columns:
 		column.queue_free()
 	_columns.clear()
@@ -177,9 +227,9 @@ func _build_layout() -> void:
 		var column := ColumnNode.new()
 		_board_layer.add_child(column)
 		column.position = Vector2(
-			SIDE_PADDING + float(i) * (column_width + ColumnNode.SPACING),
-			columns_top)
-		column.setup(i, column_width, column_height, box_height)
+			SIDE_PADDING + float(i) * (float(g["column_width"]) + ColumnNode.SPACING),
+			g["columns_top"])
+		column.setup(i, g["column_width"], g["column_height"], g["box_height"])
 		_columns.append(column)
 
 func _start_run() -> void:
@@ -439,7 +489,7 @@ func _play_pop(cells: Array, chain: int, special_kind: int) -> void:
 			centroid += node.get_parent().position + node.centre() \
 				if node.get_parent() != null else node.centre()
 		centroid /= float(popped.size())
-		var tint := Color("#FFD700") if chain >= 2 else Color(1, 1, 1, 0.92)
+		var tint := Color("#FFD700") if chain >= 2 else Theming.text(0.95)
 		_fx.score_popup(centroid, "+%d" % _last_score_delta, tint, Theme_.bold(),
 			20 + mini(chain, 4) * 3)
 		_last_score_delta = 0

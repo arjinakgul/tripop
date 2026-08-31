@@ -3,7 +3,7 @@ extends Node2D
 ## The big "x3 COMBO" flash and the "ALL CLEAR!" banner.
 
 const TIER_COLORS: Array[Color] = [
-	Color.WHITE,          # x2 fallback
+	Color("#FFD700"),     # x2 fallback
 	Color("#FFD700"),     # x2 gold
 	Color("#FF6B6B"),     # x3
 	Color("#FF3838"),     # x4+
@@ -34,7 +34,8 @@ func _make(font_size: int, spacing: float) -> Label:
 	label.add_theme_font_override("font", Theme_.bold())
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_constant_override("outline_size", 8)
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5))
+	label.add_theme_color_override("font_outline_color",
+		Color(1, 1, 1, 0.75) if Theming.current.is_light else Color(0, 0, 0, 0.5))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if spacing > 0.0:
@@ -79,7 +80,7 @@ func show_combo(count: int, bonus: int) -> void:
 
 	_style(_count_label, "x%d" % count, color)
 	_style(_caption_label, "COMBO", Color(color.r, color.g, color.b, 0.85))
-	_style(_bonus_label, "+%d" % bonus if bonus > 0 else "", Color(1, 1, 1, 0.75))
+	_style(_bonus_label, "+%d" % bonus if bonus > 0 else "", Theming.text(0.8))
 	_layout()
 	_play(0.4)
 
@@ -90,7 +91,7 @@ func show_all_clear(bonus: int) -> void:
 	_style(_count_label, "ALL CLEAR!", ALL_CLEAR_COLOR)
 	_count_label.add_theme_font_size_override("font_size", 34)
 	_style(_caption_label, "", ALL_CLEAR_COLOR)
-	_style(_bonus_label, "+%d" % bonus, Color(1, 1, 1, 0.75))
+	_style(_bonus_label, "+%d" % bonus, Theming.text(0.8))
 	_layout()
 	_play(0.5)
 

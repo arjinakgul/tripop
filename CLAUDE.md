@@ -74,7 +74,11 @@ Detaylar ve App Store Connect adımları için `godot/README.md`.
   iPhone X/8/7'de kurulumu engelliyor.
 - Godot'ta eklenenler: screen shake, hit-stop, squash-stretch, skor popup'ları,
   shockwave halkaları, titreşim, arka plana alınca otomatik duraklatma.
-- Oyun tek modda: 4 sütun / 4 renk. Menüde seçici yok, sadece OYNA.
+- Menüde 3/4/5 sütun ve 3/4/5 renk seçimi var, varsayılan 4x4, seçim kaydediliyor.
+- 4 tema (Gece varsayılan, Koyu, Açık, Pastel) — ayarlardan seçiliyor.
+  Tüm renkler `GameTheme` üzerinden geliyor; `is_light` açık temalarda yüzey/metin/orb
+  yönünü ters çeviriyor. Oyun içinde tema değişimi koşuyu bozmadan yerinde uygulanıyor.
+  `test_theme.gd` kontrast (WCAG AA) ve renk ayrımını doğruluyor.
 - Tasarım eklemeleri: kalınlaştırılmış time bar (6px -> 11px, alt safe area'nın üstünde),
   renk körü modu (kutulara daire/üçgen/kare/elmas sembolü, ayarlardan açılıyor).
 - Dikkat: yüksek skorlar sıfırlanıyor (NSUserDefaults -> user://tripop.cfg),

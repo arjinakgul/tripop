@@ -72,8 +72,6 @@ reference device — so every ported constant keeps its proportions.
 Fixed at **4 columns, 4 colours**. There is no mode picker; the menu is the logo
 and a play button.
 
-Two things were added beyond the Flutter design:
-
 - **A much heavier time bar.** It went from 6px to 11px and now sits above the
   home-indicator inset rather than under it. It says when the next row lands,
   which is the most important thing on screen and previously the least visible.
@@ -127,7 +125,7 @@ App Store Connect rejects a build number it has already seen.
 |---|---|
 | Bundle ID | `com.tripop` (unchanged, so this updates the existing listing) |
 | Team | `J6KMZQ3J2M` |
-| Version | `1.1.0`, build `7` (the Flutter build was `1.0.0+6`) |
+| Version | `1.1.0`, build `8` (the Flutter build was `1.0.0+6`) |
 | Orientation | Portrait only |
 | Deployment target | iOS 14.0 |
 | Renderer | GL Compatibility — see below, do not change casually |

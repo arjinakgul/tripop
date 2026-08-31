@@ -16,7 +16,7 @@ func _init(p_color_id: int, p_special: int = GameConfig.SpecialType.NONE) -> voi
 	special = p_special
 
 func color() -> Color:
-	return GameConfig.BOX_COLORS[color_id]
+	return Theming.box_color(color_id)
 
 func is_special() -> bool:
 	return special != GameConfig.SpecialType.NONE

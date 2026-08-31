@@ -11,7 +11,7 @@ func _ready() -> void:
 	UiKit.fill_viewport(self)
 
 func setup(score: int, high_score: int, is_record: bool) -> void:
-	var backdrop := UiKit.backdrop(Color(0.02, 0.02, 0.07, 0.72))
+	var backdrop := UiKit.backdrop(0.72)
 	add_child(backdrop)
 
 	var centre := CenterContainer.new()
@@ -27,11 +27,11 @@ func setup(score: int, high_score: int, is_record: bool) -> void:
 	panel.add_child(column)
 
 	# The score counts up rather than appearing, so the number lands as a result.
-	_score_label = UiKit.label("0", 60, Color.WHITE)
+	_score_label = UiKit.label("0", 60, Theming.text(1.0))
 	_score_label.add_theme_constant_override("outline_size", 10)
 	_score_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.45))
 	column.add_child(_score_label)
-	column.add_child(UiKit.label("PUAN", 12, Color(1, 1, 1, 0.4), 4))
+	column.add_child(UiKit.label("PUAN", 12, Theming.text(0.4), 4))
 
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 16)
@@ -40,17 +40,17 @@ func setup(score: int, high_score: int, is_record: bool) -> void:
 	if is_record:
 		column.add_child(_record_badge())
 	else:
-		column.add_child(UiKit.label("EN İYİ: %d" % high_score, 14, Color(1, 1, 1, 0.4), 0, false))
+		column.add_child(UiKit.label("EN İYİ: %d" % high_score, 14, Theming.text(0.4), 0, false))
 
 	var gap2 := Control.new()
 	gap2.custom_minimum_size = Vector2(0, 22)
 	column.add_child(gap2)
 
-	var replay := UiKit.button("TEKRAR OYNA", UiKit.ACCENT)
+	var replay := UiKit.button("TEKRAR OYNA", UiKit.accent())
 	replay.pressed.connect(func() -> void: replay_pressed.emit())
 	column.add_child(replay)
 
-	var menu := UiKit.button("ANA MENÜ", Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.85))
+	var menu := UiKit.button("ANA MENÜ", Theming.surface(0.16), Theming.text(0.85))
 	menu.pressed.connect(func() -> void: menu_pressed.emit())
 	column.add_child(menu)
 
@@ -88,5 +88,5 @@ func _record_badge() -> Control:
 	var tween := badge.create_tween().set_loops()
 	tween.tween_property(badge, "modulate", Color(1.15, 1.15, 1.15, 1.0), 0.7) \
 		.set_trans(Tween.TRANS_SINE)
-	tween.tween_property(badge, "modulate", Color.WHITE, 0.7).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(badge, "modulate", Theming.text(1.0), 0.7).set_trans(Tween.TRANS_SINE)
 	return badge

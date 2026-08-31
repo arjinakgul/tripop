@@ -30,6 +30,7 @@ func setup(index: int, width: float, height: float, p_box_height: float) -> void
 	_material.set_shader_parameter("quad_size", column_size + Vector2(PANEL_PAD, PANEL_PAD) * 2.0)
 	_material.set_shader_parameter("pad", PANEL_PAD)
 	_material.set_shader_parameter("radius", 16.0)
+	apply_theme()
 
 	_panel = ColorRect.new()
 	_panel.material = _material
@@ -45,6 +46,12 @@ func _process(delta: float) -> void:
 	if _warning:
 		_phase += delta * 4.0
 		_material.set_shader_parameter("phase", _phase)
+
+func apply_theme() -> void:
+	if _material == null:
+		return
+	_material.set_shader_parameter("surface_color", Theming.current.surface)
+	_material.set_shader_parameter("outline_color", Theming.current.outline)
 
 func box_width() -> float:
 	return column_size.x - BOX_PADDING * 2.0

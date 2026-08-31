@@ -10,6 +10,8 @@ uniform float radius = 16.0;
 uniform float selected : hint_range(0.0, 1.0) = 0.0;
 uniform float warning : hint_range(0.0, 1.0) = 0.0;
 uniform float phase = 0.0;
+uniform vec4 surface_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform vec4 outline_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
 float sd_round_box(vec2 p, vec2 b, float r) {
 	vec2 q = abs(p) - b + r;
@@ -35,17 +37,17 @@ void fragment() {
 
 	// Selection glow spills outside the border.
 	if (selected > 0.001) {
-		col = over(col, vec4(1.0, 1.0, 1.0, smoothstep(14.0, -2.0, d) * 0.08 * selected));
+		col = over(col, vec4(surface_color.rgb, smoothstep(14.0, -2.0, d) * 0.08 * selected));
 	}
 
 	// Frosted fill, brighter at the top and brighter again when selected.
 	float top = mix(0.06, 0.12, selected);
 	float bottom = mix(0.02, 0.06, selected);
 	float wash = mix(top, bottom, UV.y);
-	col = over(col, vec4(1.0, 1.0, 1.0, wash * body));
+	col = over(col, vec4(surface_color.rgb, wash * body));
 
 	// Border.
-	col = over(col, vec4(1.0, 1.0, 1.0, edge * mix(0.08, 0.25, selected)));
+	col = over(col, vec4(outline_color.rgb, edge * mix(0.10, 0.28, selected)));
 
 	// Warning pulse — suppressed while the column is selected, as in the original.
 	float warn = warning * (1.0 - selected);

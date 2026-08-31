@@ -20,14 +20,77 @@ func _ready() -> void:
 func _run() -> void:
 	# The root is still building its children during _ready; wait a frame first.
 	await get_tree().process_frame
+	# Always start from the shipped defaults, whatever a previous run persisted.
+	Theming.set_theme(GameTheme.DEFAULT_ID)
+	Storage.set_colorblind_shapes(false)
+	Storage.remember_mode(GameConfig.COLUMN_COUNT, GameConfig.COLOR_COUNT)
+
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(main)
 	await _settle(45)
 	await _shoot("01-menu")
 
+	# The mode pickers must default to 4x4 and actually take a choice.
+	if _find_button(main, "4") == null or _find_button(main, "5") == null:
+		_failures.append("the column/colour pickers are missing from the menu")
+	if Storage.last_column_count != 4 or Storage.last_color_count != 4:
+		_failures.append("the default mode is not 4x4 (got %dx%d)"
+			% [Storage.last_column_count, Storage.last_color_count])
+
+	# Every theme has to render the menu without collapsing or going blank.
+	for theme in GameTheme.all():
+		Theming.set_theme(theme.id)
+		await _settle(35)
+		await _shoot("01-menu-%s" % theme.id)
+	Theming.set_theme(GameTheme.DEFAULT_ID)
+	await _settle(25)
+
+	# The settings sheet carries the theme picker.
+	var menu := _find_menu(main)
+	if menu == null:
+		_failures.append("the menu screen never appeared")
+	else:
+		menu._open_settings()
+		await _settle(45)
+		await _shoot("01b-settings")
+		for node in menu.get_children():
+			if node.get_script() != null and node.has_method("_dismiss"):
+				node._dismiss()
+		await _settle(30)
+
+		# Both pickers must take a choice. Buttons are ordered SÜTUN then RENK.
+		var threes := _find_buttons(main, "3")
+		var fives := _find_buttons(main, "5")
+		var fours := _find_buttons(main, "4")
+		if threes.size() < 2 or fives.size() < 2 or fours.size() < 2:
+			_failures.append("expected two 3/4/5 pickers, found %d/%d/%d"
+				% [threes.size(), fours.size(), fives.size()])
+		else:
+			fives[1].emit_signal("pressed")   # RENK -> 5
+			await _settle(20)
+			if menu._colors_choice != 5:
+				_failures.append("the colour picker did not register 5")
+			if _showcase_count(menu) != 5:
+				_failures.append("the preview shows %d boxes for 5 colours"
+					% _showcase_count(menu))
+			await _shoot("01c-picker-5-colors")
+
+			threes[0].emit_signal("pressed")  # SÜTUN -> 3
+			await _settle(15)
+			if menu._columns_choice != 3:
+				_failures.append("the column picker did not register 3")
+
+			# Back to the shipped default for the rest of the run.
+			fours[0].emit_signal("pressed")
+			fours[1].emit_signal("pressed")
+			await _settle(15)
+
 	if not _press_button_with_text(main, "OYNA"):
 		_failures.append("could not find the OYNA button on the menu")
 	await _settle(50)
+	if Storage.last_column_count != 4 or Storage.last_color_count != 4:
+		_failures.append("playing did not persist the chosen mode (got %dx%d)"
+			% [Storage.last_column_count, Storage.last_color_count])
 	await _shoot("02-game-start")
 
 	# Play a while: tap columns to select and move boxes around.
@@ -81,6 +144,20 @@ func _run() -> void:
 		Storage.set_colorblind_shapes(false)
 		await _settle(20)
 		_check_view_matches_board(game, "after disabling colourblind shapes")
+
+		# Switching theme mid-run must restyle without losing the run.
+		var score_before: int = game.board.score
+		var boxes_before_theme: int = _total_boxes(game)
+		for theme in GameTheme.all():
+			Theming.set_theme(theme.id)
+			await _settle(35)
+			_check_view_matches_board(game, "after switching to theme %s" % theme.id)
+			if game.board.score != score_before or _total_boxes(game) != boxes_before_theme:
+				_failures.append("switching to theme %s disturbed the run" % theme.id)
+			await _shoot("05-theme-%s" % theme.id)
+		Theming.set_theme(GameTheme.DEFAULT_ID)
+		await _settle(25)
+		_check_view_matches_board(game, "after returning to the default theme")
 
 		# Exercise the feedback paths that ordinary play rarely reaches in a
 		# short run: the combo banner and the frozen time bar.
@@ -223,6 +300,29 @@ func _press_button_with_text(root: Node, text: String) -> bool:
 		return false
 	button.emit_signal("pressed")
 	return true
+
+func _find_menu(root: Node) -> Node:
+	for child in root.get_children():
+		if child.get_script() != null and child.has_signal("play_pressed"):
+			return child
+	return null
+
+func _showcase_count(menu: Node) -> int:
+	var host: Node2D = menu._showcase.get_node_or_null("Host")
+	if host == null:
+		return -1
+	var n := 0
+	for child in host.get_children():
+		if child is BoxNode and not child.is_queued_for_deletion():
+			n += 1
+	return n
+
+func _find_buttons(node: Node, text: String, out: Array = []) -> Array:
+	if node is Button and (node as Button).text == text:
+		out.append(node)
+	for child in node.get_children():
+		_find_buttons(child, text, out)
+	return out
 
 func _find_button(node: Node, text: String) -> Button:
 	if node is Button and (node as Button).text == text:

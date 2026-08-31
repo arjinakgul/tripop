@@ -48,7 +48,7 @@ var _events: Array[Dictionary] = []
 
 func _init(p_column_count: int = 3, p_color_count: int = 3, seed_value: int = -1) -> void:
 	column_count = p_column_count
-	color_count = clampi(p_color_count, 3, GameConfig.BOX_COLORS.size())
+	color_count = clampi(p_color_count, 3, GameConfig.MAX_COLORS)
 	if seed_value >= 0:
 		_rng.seed = seed_value
 	else:

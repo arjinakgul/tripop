@@ -7,13 +7,9 @@ enum BoxColorId { BLUE, RED, YELLOW, GREEN, PURPLE }
 
 enum SpecialType { NONE, COLUMN_BOMB, ROW_BOMB, TIME_FREEZER, ROW_REMOVER, ROW_ADDER }
 
-const BOX_COLORS: Array[Color] = [
-	Color("#3B82F6"), # blue
-	Color("#EF4444"), # red
-	Color("#F59E0B"), # yellow
-	Color("#22C55E"), # green
-	Color("#8B5CF6"), # purple
-]
+## How many distinct box colours exist. The colours themselves are per-theme —
+## see GameTheme.boxes.
+const MAX_COLORS := 5
 
 ## The shipped mode. The Board still takes these as parameters so the tests can
 ## exercise other shapes, but the game only ever builds this one.
@@ -71,7 +67,7 @@ const SPECIAL_COLORS: Dictionary = {
 	SpecialType.ROW_ADDER: Color("#FF4757"),
 }
 
-## Colourblind shape per colour, in BOX_COLORS order. Carried over from the
+## Colourblind shape per colour, in colour-id order. Carried over from the
 ## symbols the original enums.dart declared but never drew.
 enum BoxShape { CIRCLE, TRIANGLE, SQUARE, DIAMOND, STAR }
 
@@ -83,10 +79,6 @@ const BOX_SHAPES: Array[int] = [
 	BoxShape.STAR,      # purple
 ]
 
-## Palette
-const BG_COLOR := Color("#0f0f23")
-const BG_COLOR_MID := Color("#1a1a3e")
-const ACCENT := Color("#3B82F6")
 
 static func get_time_bar_duration(total_rows_added: int) -> float:
 	var duration: float = TIME_BAR_DURATIONS[0][1]

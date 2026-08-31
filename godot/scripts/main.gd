@@ -15,15 +15,20 @@ func _ready() -> void:
 	# game runs at 120Hz instead of Flutter's default 60.
 	Engine.max_fps = 0
 	DisplayServer.screen_set_keep_on(false)
+	# The menu bakes theme colours into its widgets, and has no run to lose.
+	# The game restyles itself in place instead.
+	Theming.changed.connect(func() -> void:
+		if _current != null and _current.has_signal("play_pressed"):
+			_show_menu())
 	_show_menu()
 
 func _show_menu() -> void:
 	_swap(load("res://scenes/main_menu.tscn").instantiate())
 	_current.play_pressed.connect(_start_game)
 
-func _start_game() -> void:
+func _start_game(columns: int, colors: int) -> void:
 	var game: Control = load("res://scenes/game.tscn").instantiate()
-	game.configure(GameConfig.COLUMN_COUNT, GameConfig.COLOR_COUNT)
+	game.configure(columns, colors)
 	_swap(game)
 	_current.exit_to_menu.connect(_show_menu)
 

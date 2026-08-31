@@ -14,7 +14,10 @@ var haptics_enabled: bool = true
 ## Stamps a distinct shape on every box. Red and green are both in the four
 ## colour set, which around 8% of men cannot reliably separate.
 var colorblind_shapes: bool = false
+var theme_id: String = GameTheme.DEFAULT_ID
 var ftue_completed: bool = false
+var last_column_count: int = GameConfig.COLUMN_COUNT
+var last_color_count: int = GameConfig.COLOR_COUNT
 
 var _config := ConfigFile.new()
 var _dirty := false
@@ -35,6 +38,9 @@ func load_all() -> void:
 	sound_enabled = _config.get_value("settings", "sound_enabled", true)
 	haptics_enabled = _config.get_value("settings", "haptics_enabled", true)
 	colorblind_shapes = _config.get_value("settings", "colorblind_shapes", false)
+	theme_id = _config.get_value("settings", "theme", GameTheme.DEFAULT_ID)
+	last_column_count = _config.get_value("settings", "column_count", GameConfig.COLUMN_COUNT)
+	last_color_count = _config.get_value("settings", "color_count", GameConfig.COLOR_COUNT)
 
 func save_now() -> void:
 	_config.set_value("progress", "high_score", high_score)
@@ -42,6 +48,9 @@ func save_now() -> void:
 	_config.set_value("settings", "sound_enabled", sound_enabled)
 	_config.set_value("settings", "haptics_enabled", haptics_enabled)
 	_config.set_value("settings", "colorblind_shapes", colorblind_shapes)
+	_config.set_value("settings", "theme", theme_id)
+	_config.set_value("settings", "column_count", last_column_count)
+	_config.set_value("settings", "color_count", last_color_count)
 	_config.save(SAVE_PATH)
 	_dirty = false
 
@@ -72,6 +81,17 @@ func set_sound_enabled(value: bool) -> void:
 
 func set_haptics_enabled(value: bool) -> void:
 	haptics_enabled = value
+	save_soon()
+
+func set_theme_id(value: String) -> void:
+	if theme_id == value:
+		return
+	theme_id = value
+	save_soon()
+
+func remember_mode(column_count: int, color_count: int) -> void:
+	last_column_count = column_count
+	last_color_count = color_count
 	save_soon()
 
 func set_colorblind_shapes(value: bool) -> void:

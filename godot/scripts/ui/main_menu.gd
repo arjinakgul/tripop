@@ -5,18 +5,33 @@ extends Control
 ## screen is built around the logo and a single large button, with a live row of
 ## real game boxes standing in for the artwork the pickers used to occupy.
 
-signal play_pressed()
+signal play_pressed(column_count: int, color_count: int)
 
-const LOGO_COLORS: Array[Color] = [
-	Color("#3B82F6"), Color("#5B7BF6"), Color("#8B5CF6"),
-	Color("#EF4444"), Color("#F27C25"), Color("#F59E0B"),
-]
+## Six letters blended across the theme's own box palette, so the wordmark
+## restyles with everything else.
+static func _logo_colors() -> Array[Color]:
+	var boxes := Theming.current.boxes
+	var stops: Array[Color] = [boxes[0], boxes[4], boxes[1], boxes[2]]
+	var out: Array[Color] = []
+	for i in 6:
+		var t: float = float(i) / 5.0 * float(stops.size() - 1)
+		var lo: int = clampi(int(floor(t)), 0, stops.size() - 1)
+		var hi: int = clampi(lo + 1, 0, stops.size() - 1)
+		out.append(stops[lo].lerp(stops[hi], t - float(lo)))
+	return out
+
+var _columns_choice := GameConfig.COLUMN_COUNT
+var _colors_choice := GameConfig.COLOR_COUNT
+var _showcase: Control
 
 func _ready() -> void:
+	_columns_choice = Storage.last_column_count
+	_colors_choice = Storage.last_color_count
+
 	var background := ColorRect.new()
 	var material := ShaderMaterial.new()
 	material.shader = load("res://shaders/background.gdshader")
-	material.set_shader_parameter("aspect",
+	Theming.style_background(material, 1.0,
 		get_viewport_rect().size.x / maxf(get_viewport_rect().size.y, 1.0))
 	background.material = material
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -36,30 +51,41 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 0)
 	margin.add_child(column)
 
-	column.add_child(_flex(3))
+	column.add_child(_flex(2))
 	column.add_child(_logo())
 	column.add_child(_gap(10))
-	column.add_child(UiKit.label("MATCH • POP • SURVIVE", 13, Color(1, 1, 1, 0.35), 4))
+	column.add_child(UiKit.label("MATCH • POP • SURVIVE", 13, Theming.text(0.35), 4))
 	column.add_child(_flex(2))
 
-	# A row of real game boxes, so the menu shows what the game looks like.
-	column.add_child(_box_showcase())
-	column.add_child(_flex(2))
+	# A row of real game boxes — a live preview of the colour count chosen below.
+	_showcase = _box_showcase()
+	column.add_child(_showcase)
+	column.add_child(_flex(1))
 
-	var play := UiKit.button("OYNA", UiKit.ACCENT)
+	column.add_child(_picker("SÜTUN", _columns_choice, func(v: int) -> void:
+		_columns_choice = v))
+	column.add_child(_gap(12))
+	column.add_child(_picker("RENK", _colors_choice, func(v: int) -> void:
+		_colors_choice = v
+		_rebuild_showcase()))
+	column.add_child(_flex(1))
+
+	var play := UiKit.button("OYNA", UiKit.accent())
 	play.custom_minimum_size = Vector2(240, 68)
 	play.add_theme_font_size_override("font_size", 24)
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	play.pressed.connect(func() -> void: play_pressed.emit())
+	play.pressed.connect(func() -> void:
+		Storage.remember_mode(_columns_choice, _colors_choice)
+		play_pressed.emit(_columns_choice, _colors_choice))
 	column.add_child(play)
 	_breathe(play)
 
-	column.add_child(_gap(28))
+	column.add_child(_gap(22))
 	if Storage.high_score > 0:
 		column.add_child(_best_badge(Storage.high_score))
 	else:
 		column.add_child(UiKit.label("Üç aynı rengi üst üste getir", 14,
-			Color(1, 1, 1, 0.32), 0, false))
+			Theming.text(0.32), 0, false))
 	column.add_child(_flex(1))
 
 	var settings := UiKit.icon_button("settings")
@@ -96,8 +122,9 @@ func _logo() -> Control:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 0)
 	var letters := "TRIPOP"
+	var palette := _logo_colors()
 	for i in letters.length():
-		var l := UiKit.label(letters[i], 62, LOGO_COLORS[i], 4)
+		var l := UiKit.label(letters[i], 62, palette[i], 4)
 		row.add_child(l)
 		# Each letter drifts on its own phase, so the title never sits still.
 		var tween := l.create_tween().set_loops()
@@ -108,43 +135,118 @@ func _logo() -> Control:
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).as_relative()
 	return row
 
-## Four boxes drawn with the real in-game shader, bobbing gently. Shows a new
-## player what they are about to match before they press anything.
+## Boxes drawn with the real in-game shader, bobbing gently. A live preview of
+## the colour count picked below — choose 5 and a fifth box appears.
 func _box_showcase() -> Control:
 	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(0, 86)
+	holder.custom_minimum_size = Vector2(0, 74)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var host := Node2D.new()
+	host.name = "Host"
 	holder.add_child(host)
+	holder.resized.connect(func() -> void: _layout_showcase(holder, host))
+	_populate_showcase(host)
+	_layout_showcase(holder, host)
+	return holder
 
-	var box_w := 62.0
-	var box_h := 34.0
-	var spacing := 10.0
-	var total := float(GameConfig.COLOR_COUNT) * box_w + float(GameConfig.COLOR_COUNT - 1) * spacing
-
-	holder.resized.connect(func() -> void:
-		host.position = Vector2((holder.size.x - total) * 0.5, 20.0))
-
-	for i in GameConfig.COLOR_COUNT:
+func _populate_showcase(host: Node2D) -> void:
+	for child in host.get_children():
+		child.queue_free()
+	var box_w := _showcase_box_width()
+	for i in _colors_choice:
 		var node := BoxNode.new()
 		host.add_child(node)
-		node.setup(BoxData.new(i), box_w, box_h)
-		node.position = Vector2(float(i) * (box_w + spacing), 0.0)
+		node.setup(BoxData.new(i), box_w, 32.0)
+		node.position = Vector2(float(i) * (box_w + 9.0), 0.0)
 		var tween := node.create_tween().set_loops()
-		tween.tween_interval(float(i) * 0.14)
-		tween.tween_property(node, "position:y", -9.0, 0.8) \
+		tween.tween_interval(float(i) * 0.13)
+		tween.tween_property(node, "position:y", -8.0, 0.8) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).as_relative()
-		tween.tween_property(node, "position:y", 9.0, 0.8) \
+		tween.tween_property(node, "position:y", 8.0, 0.8) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).as_relative()
-	return holder
+
+func _showcase_box_width() -> float:
+	# Narrow the boxes as the count grows so the row keeps the same footprint.
+	return 62.0 if _colors_choice <= 3 else (54.0 if _colors_choice == 4 else 46.0)
+
+func _layout_showcase(holder: Control, host: Node2D) -> void:
+	var box_w := _showcase_box_width()
+	var total := float(_colors_choice) * box_w + float(_colors_choice - 1) * 9.0
+	host.position = Vector2((holder.size.x - total) * 0.5, 18.0)
+
+func _rebuild_showcase() -> void:
+	if _showcase == null:
+		return
+	var host: Node2D = _showcase.get_node_or_null("Host")
+	if host == null:
+		return
+	_populate_showcase(host)
+	_layout_showcase(_showcase, host)
+
+## 3 / 4 / 5 segmented picker.
+func _picker(title: String, selected: int, on_change: Callable) -> Control:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+
+	var label := UiKit.label(title, 11, Theming.text(0.45), 3)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.custom_minimum_size = Vector2(56, 0)
+	row.add_child(label)
+
+	var group := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Theming.surface(0.07)
+	style.set_corner_radius_all(14)
+	style.border_color = Theming.outline(0.10)
+	style.set_border_width_all(1)
+	style.set_content_margin_all(4)
+	group.add_theme_stylebox_override("panel", style)
+	row.add_child(group)
+
+	var options := HBoxContainer.new()
+	options.add_theme_constant_override("separation", 0)
+	group.add_child(options)
+
+	var buttons: Array[Button] = []
+	for value in [3, 4, 5]:
+		var b := Button.new()
+		b.text = str(value)
+		b.custom_minimum_size = Vector2(48, 38)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_override("font", Theme_.bold())
+		b.add_theme_font_size_override("font_size", 16)
+		_style_option(b, value == selected)
+		b.pressed.connect(func() -> void:
+			Sfx.play("tap", 0.7)
+			Juice.light_tap()
+			on_change.call(value)
+			for other in buttons:
+				_style_option(other, other.text == str(value))
+			b.scale = Vector2(0.9, 0.9)
+			UiKit._scale_to(b, Vector2.ONE, 0.2, Tween.TRANS_BACK))
+		options.add_child(b)
+		buttons.append(b)
+	return row
+
+func _style_option(b: Button, selected: bool) -> void:
+	b.add_theme_color_override("font_color",
+		Theming.text(1.0) if selected else Theming.text(0.45))
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var style := StyleBoxFlat.new()
+		var accent := UiKit.accent()
+		style.bg_color = Color(accent.r, accent.g, accent.b, 0.9) \
+			if selected else Color(0, 0, 0, 0)
+		style.set_corner_radius_all(10)
+		b.add_theme_stylebox_override(state, style)
 
 func _best_badge(value: int) -> Control:
 	var badge := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(1, 1, 1, 0.06)
+	style.bg_color = Theming.surface(0.07)
 	style.set_corner_radius_all(12)
-	style.border_color = Color(1, 1, 1, 0.08)
+	style.border_color = Theming.outline(0.10)
 	style.set_border_width_all(1)
 	style.content_margin_left = 18
 	style.content_margin_right = 20
@@ -162,7 +264,7 @@ func _best_badge(value: int) -> Control:
 	trophy.color = Color(1.0, 0.76, 0.03, 0.75)
 	trophy.custom_minimum_size = Vector2(20, 20)
 	row.add_child(trophy)
-	row.add_child(UiKit.label(str(value), 18, Color(1, 1, 1, 0.7)))
+	row.add_child(UiKit.label(str(value), 18, Theming.text(0.7)))
 	return badge
 
 func _breathe(node: Control) -> void:
