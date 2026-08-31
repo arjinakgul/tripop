@@ -3,11 +3,17 @@ extends Node
 ## service with a ConfigFile under user://, which on iOS lands in the app's
 ## Application Support directory and is included in iCloud/iTunes backups.
 
+## Emitted when a setting changes that requires already-built nodes to be rebuilt.
+signal display_settings_changed()
+
 const SAVE_PATH := "user://tripop.cfg"
 
 var high_score: int = 0
 var sound_enabled: bool = true
 var haptics_enabled: bool = true
+## Stamps a distinct shape on every box. Red and green are both in the four
+## colour set, which around 8% of men cannot reliably separate.
+var colorblind_shapes: bool = false
 var ftue_completed: bool = false
 
 var _config := ConfigFile.new()
@@ -28,12 +34,14 @@ func load_all() -> void:
 	ftue_completed = _config.get_value("progress", "ftue_completed", false)
 	sound_enabled = _config.get_value("settings", "sound_enabled", true)
 	haptics_enabled = _config.get_value("settings", "haptics_enabled", true)
+	colorblind_shapes = _config.get_value("settings", "colorblind_shapes", false)
 
 func save_now() -> void:
 	_config.set_value("progress", "high_score", high_score)
 	_config.set_value("progress", "ftue_completed", ftue_completed)
 	_config.set_value("settings", "sound_enabled", sound_enabled)
 	_config.set_value("settings", "haptics_enabled", haptics_enabled)
+	_config.set_value("settings", "colorblind_shapes", colorblind_shapes)
 	_config.save(SAVE_PATH)
 	_dirty = false
 
@@ -65,6 +73,14 @@ func set_sound_enabled(value: bool) -> void:
 func set_haptics_enabled(value: bool) -> void:
 	haptics_enabled = value
 	save_soon()
+
+func set_colorblind_shapes(value: bool) -> void:
+	if colorblind_shapes == value:
+		return
+	colorblind_shapes = value
+	save_soon()
+	# Boxes are built once, so anything on screen has to be rebuilt.
+	display_settings_changed.emit()
 
 func _notification(what: int) -> void:
 	# Flush before the OS suspends or kills us — iOS gives no second chance.

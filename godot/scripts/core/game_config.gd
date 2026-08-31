@@ -71,6 +71,18 @@ const SPECIAL_COLORS: Dictionary = {
 	SpecialType.ROW_ADDER: Color("#FF4757"),
 }
 
+## Colourblind shape per colour, in BOX_COLORS order. Carried over from the
+## symbols the original enums.dart declared but never drew.
+enum BoxShape { CIRCLE, TRIANGLE, SQUARE, DIAMOND, STAR }
+
+const BOX_SHAPES: Array[int] = [
+	BoxShape.CIRCLE,    # blue
+	BoxShape.TRIANGLE,  # red
+	BoxShape.SQUARE,    # yellow
+	BoxShape.DIAMOND,   # green
+	BoxShape.STAR,      # purple
+]
+
 ## Palette
 const BG_COLOR := Color("#0f0f23")
 const BG_COLOR_MID := Color("#1a1a3e")

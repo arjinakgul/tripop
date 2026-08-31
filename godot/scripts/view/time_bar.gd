@@ -3,9 +3,12 @@ extends Node2D
 ## The pressure gauge along the bottom. Green to amber to red, pulsing once it
 ## is nearly full, and iced over while a Time Freezer is active.
 
-const HEIGHT := 6.0
+## Nearly double the original 6px. This bar says when the next row lands, which
+## is the most important thing on screen, and at 6px hugging the bottom edge it
+## was also the least visible — the worst pairing for the players this game has.
+const HEIGHT := 11.0
 const PADDING := 16.0
-const CAP_SEGMENTS := 10
+const CAP_SEGMENTS := 12
 
 var progress := 0.0 : set = _set_progress
 var bar_width := 300.0
@@ -48,7 +51,10 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var radius := HEIGHT * 0.5
 	var track := Rect2(PADDING, 0.0, bar_width, HEIGHT)
-	_capsule(track, Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.08), radius)
+	# A visible empty track, so the remaining time reads as a proportion rather
+	# than as a bar floating in the dark.
+	_capsule(track.grow(1.0), Color(1, 1, 1, 0.10), Color(1, 1, 1, 0.10), radius + 1.0)
+	_capsule(track, Color(0.05, 0.05, 0.11, 0.85), Color(0.05, 0.05, 0.11, 0.85), radius)
 
 	if _frozen:
 		_capsule(track, Color("#74B9FF"), Color("#0984E3"), radius)
@@ -70,8 +76,8 @@ func _draw() -> void:
 	var pair := _colors_for(progress)
 	_capsule(fill, pair[0], pair[1], radius)
 	# Top highlight along the upper half.
-	var top := Rect2(fill.position, Vector2(fill.size.x, HEIGHT * 0.5))
-	_capsule(top, Color(1, 1, 1, 0.20), Color(1, 1, 1, 0.20), radius)
+	var top := Rect2(fill.position, Vector2(fill.size.x, HEIGHT * 0.45))
+	_capsule(top, Color(1, 1, 1, 0.22), Color(1, 1, 1, 0.22), radius)
 
 func _colors_for(p: float) -> Array:
 	if p > 0.75:

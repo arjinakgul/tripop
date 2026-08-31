@@ -46,6 +46,8 @@ func _ready() -> void:
 			Storage.set_haptics_enabled(on)
 			if on:
 				Juice.medium_tap()))
+	column.add_child(_toggle("Renk Körü Modu", Storage.colorblind_shapes,
+		func(on: bool) -> void: Storage.set_colorblind_shapes(on)))
 
 	var close := UiKit.button("KAPAT", Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.85))
 	close.pressed.connect(_dismiss)

@@ -42,7 +42,7 @@ func setup(index: int, width: float, height: float, p_box_height: float) -> void
 	add_child(_panel)
 
 func _process(delta: float) -> void:
-	if _warning or _selected:
+	if _warning:
 		_phase += delta * 4.0
 		_material.set_shader_parameter("phase", _phase)
 

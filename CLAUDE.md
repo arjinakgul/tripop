@@ -71,6 +71,9 @@ Detaylar ve App Store Connect adımları için `godot/README.md`.
   iPhone X/8/7'de kurulumu engelliyor.
 - Godot'ta eklenenler: screen shake, hit-stop, squash-stretch, skor popup'ları,
   shockwave halkaları, titreşim, arka plana alınca otomatik duraklatma.
+- Oyun tek modda: 4 sütun / 4 renk. Menüde seçici yok, sadece OYNA.
+- Tasarım eklemeleri: kalınlaştırılmış time bar (6px -> 11px, alt safe area'nın üstünde),
+  renk körü modu (kutulara daire/üçgen/kare/elmas sembolü, ayarlardan açılıyor).
 - Dikkat: yüksek skorlar sıfırlanıyor (NSUserDefaults -> user://tripop.cfg),
   iOS minimum 12'den 14'e çıkıyor, indirme boyutu ~35-45 MB'a çıkıyor.
 

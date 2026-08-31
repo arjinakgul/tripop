@@ -25,6 +25,8 @@ GODOT=/path/to/godot ./godot/run_visual_tests.sh   # renders the real game, writ
 the consecutive-move combo, All Clear, every special box, row pushes and game
 over — plus a soak test that drives 120 randomised sessions across every
 column/colour combination and asserts the board's invariants after every step.
+The game ships as 4x4 only, but `Board` still takes both counts as parameters so
+the suite can keep exercising the other shapes.
 
 `run_visual_tests.sh` boots the real main scene under a virtual display, drives
 it with synthesised touch events, and writes screenshots to `/tmp/tripop-shots`.
@@ -64,6 +66,21 @@ tests/           board suites + the visual harness
 the layout maths in `game.gd::_build_layout` is ported line for line from
 `TripopGame.onLoad`. The canvas is 390x844 — Flutter's logical-pixel size on the
 reference device — so every ported constant keeps its proportions.
+
+## The game
+
+Fixed at **4 columns, 4 colours**. There is no mode picker; the menu is the logo
+and a play button.
+
+Two things were added beyond the Flutter design:
+
+- **A much heavier time bar.** It went from 6px to 11px and now sits above the
+  home-indicator inset rather than under it. It says when the next row lands,
+  which is the most important thing on screen and previously the least visible.
+- **A colourblind mode** (Settings, off by default) that stamps a shape on each
+  box — circle, triangle, square, diamond. Red and green are both in the four
+  colour set, which roughly 8% of men cannot reliably separate. The shapes sit
+  on the left of the box so they never collide with a special box's icon.
 
 ## What is new here
 

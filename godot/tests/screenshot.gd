@@ -72,6 +72,16 @@ func _run() -> void:
 			_check_view_matches_board(game, "after a pushed row")
 		await _shoot("04-rows-added")
 
+		# Colourblind shapes, which nothing else in the run turns on. Toggling it
+		# mid-game must rebuild the boxes without desyncing them from the board.
+		Storage.set_colorblind_shapes(true)
+		await _settle(30)
+		_check_view_matches_board(game, "after enabling colourblind shapes")
+		await _shoot("04b-colorblind")
+		Storage.set_colorblind_shapes(false)
+		await _settle(20)
+		_check_view_matches_board(game, "after disabling colourblind shapes")
+
 		# Exercise the feedback paths that ordinary play rarely reaches in a
 		# short run: the combo banner and the frozen time bar.
 		await _apply_and_shoot(game, {"t": Board.E_COMBO, "count": 3, "bonus": 200},

@@ -40,7 +40,8 @@ func setup(p_data: BoxData, width: float, height: float) -> void:
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_body)
 
-	if data.is_special():
+	# One overlay layer carries both the colourblind shape and the special icon.
+	if data.is_special() or Storage.colorblind_shapes:
 		_icon = Node2D.new()
 		_icon.draw.connect(_draw_icon)
 		add_child(_icon)
@@ -75,6 +76,52 @@ func centre() -> Vector2:
 # =============================================================================
 
 func _draw_icon() -> void:
+	if Storage.colorblind_shapes:
+		_draw_color_shape()
+	if data.is_special():
+		_draw_special_icon()
+
+## A shape per colour, drawn on the left so it never collides with a special
+## box's centred icon. Small and low-contrast: it should be findable when you
+## need it and ignorable when you do not.
+func _draw_color_shape() -> void:
+	var r: float = box_size.y * 0.21
+	var c := Vector2(maxf(box_size.x * 0.14, r + 6.0), box_size.y * 0.5)
+	var ink := Color(1, 1, 1, 0.72)
+	var width: float = maxf(r * 0.34, 1.4)
+
+	match GameConfig.BOX_SHAPES[data.color_id]:
+		GameConfig.BoxShape.CIRCLE:
+			_icon.draw_arc(c, r, 0.0, TAU, 24, ink, width, true)
+		GameConfig.BoxShape.TRIANGLE:
+			_outline([
+				c + Vector2(0, -r), c + Vector2(r * 0.92, r * 0.72),
+				c + Vector2(-r * 0.92, r * 0.72),
+			], ink, width)
+		GameConfig.BoxShape.SQUARE:
+			var h: float = r * 0.82
+			_outline([
+				c + Vector2(-h, -h), c + Vector2(h, -h),
+				c + Vector2(h, h), c + Vector2(-h, h),
+			], ink, width)
+		GameConfig.BoxShape.DIAMOND:
+			_outline([
+				c + Vector2(0, -r), c + Vector2(r * 0.82, 0),
+				c + Vector2(0, r), c + Vector2(-r * 0.82, 0),
+			], ink, width)
+		GameConfig.BoxShape.STAR:
+			var points: Array[Vector2] = []
+			for i in 10:
+				var angle: float = -PI * 0.5 + TAU * float(i) / 10.0
+				var radius: float = r if i % 2 == 0 else r * 0.46
+				points.append(c + Vector2(cos(angle), sin(angle)) * radius)
+			_outline(points, ink, width)
+
+func _outline(points: Array, color: Color, width: float) -> void:
+	for i in points.size():
+		_icon.draw_line(points[i], points[(i + 1) % points.size()], color, width, true)
+
+func _draw_special_icon() -> void:
 	var c := box_size * 0.5
 	var r: float = box_size.y * 0.38
 	var white := Color(1, 1, 1, 0.95)

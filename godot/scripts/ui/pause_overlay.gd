@@ -33,6 +33,8 @@ func _ready() -> void:
 			Storage.set_haptics_enabled(on)
 			if on:
 				Juice.medium_tap()))
+	column.add_child(_toggle_row("Renk Körü Modu", Storage.colorblind_shapes,
+		func(on: bool) -> void: Storage.set_colorblind_shapes(on)))
 
 	column.add_child(_spacer(6))
 

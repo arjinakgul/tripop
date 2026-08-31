@@ -10,7 +10,7 @@ signal exit_to_menu()
 signal run_finished(score: int)
 
 const SIDE_PADDING := 6.0
-const BOTTOM_PADDING := 20.0
+const BOTTOM_PADDING := 14.0
 const TIME_BAR_GAP := 10.0
 const MIN_SAFE_TOP := 12.0
 
@@ -43,6 +43,7 @@ var _holding := false
 var _frozen_remaining := 0.0
 var _warned_columns := {}
 var _last_score_delta := 0
+var _needs_resync := false
 
 var _pause_button: Button
 var _board_origin := Vector2.ZERO
@@ -102,11 +103,32 @@ func _ready() -> void:
 	_start_run()
 
 	get_viewport().size_changed.connect(_on_viewport_resized)
+	Storage.display_settings_changed.connect(_on_display_settings_changed)
+
+## Boxes are built once, so a display setting change means rebuilding them.
+## Deferred if a timeline is mid-flight: resyncing then would throw away the
+## animation the player is watching.
+func _on_display_settings_changed() -> void:
+	if _playing:
+		_needs_resync = true
+		return
+	_resync()
 
 func _on_viewport_resized() -> void:
 	# Rebuild geometry, then rebuild the boxes at their new size.
 	_build_layout()
 	_resync()
+
+## The home-indicator inset on modern iPhones is about 34pt. The ported constant
+## was a flat 20, which would have put the time bar underneath it.
+func _safe_area_bottom() -> float:
+	var window := DisplayServer.window_get_size()
+	if window.y <= 0:
+		return 0.0
+	var safe := DisplayServer.get_display_safe_area()
+	var scale_y: float = get_viewport_rect().size.y / float(window.y)
+	var inset: float = float(window.y - (safe.position.y + safe.size.y)) * scale_y
+	return maxf(inset, 0.0)
 
 func _safe_area_top() -> float:
 	var window := DisplayServer.window_get_size()
@@ -122,7 +144,7 @@ func _build_layout() -> void:
 	_layout_size = view
 
 	var top_padding := _safe_area_top() + 10.0
-	var time_bar_y := view.y - BOTTOM_PADDING - TimeBar.HEIGHT
+	var time_bar_y := view.y - BOTTOM_PADDING - _safe_area_bottom() - TimeBar.HEIGHT
 	var play_area := time_bar_y - top_padding - TIME_BAR_GAP
 	var header_height := play_area / float(GameConfig.MAX_COLUMN_HEIGHT + 1)
 	var columns_top := top_padding + header_height
@@ -265,6 +287,9 @@ func _run_timeline(events: Array) -> void:
 
 	_refresh_column_states()
 	_playing = false
+	if _needs_resync:
+		_needs_resync = false
+		_resync()
 	_drain_queued_tap()
 
 func _drain_queued_tap() -> void:
@@ -555,6 +580,9 @@ func _on_resume(overlay: Control) -> void:
 	overlay.queue_free()
 	get_tree().paused = false
 	_paused = false
+	if _needs_resync and not _playing:
+		_needs_resync = false
+		_resync()
 
 func _on_replay() -> void:
 	for child in _overlays.get_children():
