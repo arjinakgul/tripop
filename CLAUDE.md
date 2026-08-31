@@ -65,6 +65,9 @@ Detaylar ve App Store Connect adımları için `godot/README.md`.
 - Kurallar `godot/scripts/core/board.gd` içinde saf mantık (node/timer/callback yok);
   senkron çözülüp bir olay listesi döndürüyor, view bunu tween zaman çizelgesi olarak oynatıyor.
   Flutter'daki `isAnimating` kilitlenmesi bu yapıda mümkün değil.
+- Export: `./godot/export_ios.sh` -> `build/ios/tripop.xcodeproj` -> Xcode'ta Archive.
+  Her yüklemeden önce `export_presets.cfg` içindeki `application/version` artırılmalı.
+  Godot 4.7.2 + eşleşen export template'leri gerekli.
 - Testler: `GODOT=... ./godot/run_tests.sh` (47 test / 225K assertion, soak dahil)
   ve `GODOT=... ./godot/run_visual_tests.sh` (gerçek sahneyi render edip ekran görüntüsü alır).
 - Renderer bilerek GL Compatibility — Mobile renderer A12 şartı koyup
