@@ -27,7 +27,7 @@ func _run() -> void:
 
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(main)
-	await _settle(45)
+	await _settle(24)
 	await _shoot("01-menu")
 
 	# The mode pickers must default to 4x4 and actually take a choice.
@@ -40,10 +40,10 @@ func _run() -> void:
 	# Every theme has to render the menu without collapsing or going blank.
 	for theme in GameTheme.all():
 		Theming.set_theme(theme.id)
-		await _settle(35)
+		await _settle(18)
 		await _shoot("01-menu-%s" % theme.id)
 	Theming.set_theme(GameTheme.DEFAULT_ID)
-	await _settle(25)
+	await _settle(12)
 
 	# The settings sheet carries the theme picker.
 	var menu := _find_menu(main)
@@ -51,12 +51,12 @@ func _run() -> void:
 		_failures.append("the menu screen never appeared")
 	else:
 		menu._open_settings()
-		await _settle(45)
+		await _settle(24)
 		await _shoot("01b-settings")
 		for node in menu.get_children():
 			if node.get_script() != null and node.has_method("_dismiss"):
 				node._dismiss()
-		await _settle(30)
+		await _settle(16)
 
 		# Both pickers must take a choice. Buttons are ordered SÜTUN then RENK.
 		var threes := _find_buttons(main, "3")
@@ -67,7 +67,7 @@ func _run() -> void:
 				% [threes.size(), fours.size(), fives.size()])
 		else:
 			fives[1].emit_signal("pressed")   # RENK -> 5
-			await _settle(20)
+			await _settle(12)
 			if menu._colors_choice != 5:
 				_failures.append("the colour picker did not register 5")
 			if _showcase_count(menu) != 5:
@@ -76,18 +76,18 @@ func _run() -> void:
 			await _shoot("01c-picker-5-colors")
 
 			threes[0].emit_signal("pressed")  # SÜTUN -> 3
-			await _settle(15)
+			await _settle(10)
 			if menu._columns_choice != 3:
 				_failures.append("the column picker did not register 3")
 
 			# Back to the shipped default for the rest of the run.
 			fours[0].emit_signal("pressed")
 			fours[1].emit_signal("pressed")
-			await _settle(15)
+			await _settle(10)
 
 	if not _press_button_with_text(main, "OYNA"):
 		_failures.append("could not find the OYNA button on the menu")
-	await _settle(50)
+	await _settle(26)
 	if Storage.last_column_count != 4 or Storage.last_color_count != 4:
 		_failures.append("playing did not persist the chosen mode (got %dx%d)"
 			% [Storage.last_column_count, Storage.last_color_count])
@@ -113,7 +113,7 @@ func _run() -> void:
 		var boxes_before: int = _total_boxes(game)
 		for i in 26:
 			_tap_column(game, i % game.column_count)
-			await _settle(9)
+			await _settle(6)
 			_check_view_matches_board(game, "after tap %d" % i)
 		if _total_boxes(game) == boxes_before and game.board.score == 0:
 			_failures.append("26 taps changed nothing on the board")
@@ -121,28 +121,28 @@ func _run() -> void:
 
 		# The pause modal, over a live board.
 		game.pause_game()
-		await _settle(40)
+		await _settle(20)
 		await _shoot("03b-paused")
 		for node in game._overlays.get_children():
 			if node.has_signal("resume_pressed"):
 				node.emit_signal("resume_pressed")
-		await _settle(20)
+		await _settle(12)
 
 		# Let the time bar push several rows in so the stacks build up.
 		for _i in 6:
 			game._run_timeline(game.board.add_row())
-			await _settle(26)
+			await _settle(14)
 			_check_view_matches_board(game, "after a pushed row")
 		await _shoot("04-rows-added")
 
 		# Colourblind shapes, which nothing else in the run turns on. Toggling it
 		# mid-game must rebuild the boxes without desyncing them from the board.
 		Storage.set_colorblind_shapes(true)
-		await _settle(30)
+		await _settle(16)
 		_check_view_matches_board(game, "after enabling colourblind shapes")
 		await _shoot("04b-colorblind")
 		Storage.set_colorblind_shapes(false)
-		await _settle(20)
+		await _settle(12)
 		_check_view_matches_board(game, "after disabling colourblind shapes")
 
 		# Switching theme mid-run must restyle without losing the run. Hold the
@@ -150,16 +150,16 @@ func _run() -> void:
 		# a row landing mid-sweep would otherwise look like the restyle did it.
 		for theme in GameTheme.all():
 			game._frozen_remaining = 999.0
-			var score_before: int = game.board.score
-			var boxes_before: int = _total_boxes(game)
+			var score_at_switch: int = game.board.score
+			var boxes_at_switch: int = _total_boxes(game)
 			Theming.set_theme(theme.id)
-			await _settle(35)
+			await _settle(18)
 			_check_view_matches_board(game, "after switching to theme %s" % theme.id)
-			if game.board.score != score_before or _total_boxes(game) != boxes_before:
+			if game.board.score != score_at_switch or _total_boxes(game) != boxes_at_switch:
 				_failures.append("switching to theme %s disturbed the run" % theme.id)
 			await _shoot("05-theme-%s" % theme.id)
 		Theming.set_theme(GameTheme.DEFAULT_ID)
-		await _settle(25)
+		await _settle(12)
 		_check_view_matches_board(game, "after returning to the default theme")
 		game._frozen_remaining = 0.0
 		game._time_bar.set_frozen(false)
@@ -178,16 +178,16 @@ func _run() -> void:
 		# previous timeline is still playing queues it, so after the board is
 		# over there is still a backlog to drain before the overlay appears.
 		var guard := 0
-		while not game.board.is_game_over and guard < 120:
+		while not game.board.is_game_over and guard < 40:
 			guard += 1
 			game._run_timeline(game.board.add_row())
-			await _settle(14)
+			await _settle(3)
 		if not game.board.is_game_over:
 			_failures.append("could not drive the board to game over")
 		if not await _wait_until(func() -> bool:
-				return _find_overlay(game, "replay_pressed") != null, 900):
+				return _find_overlay(game, "replay_pressed") != null, 700):
 			_failures.append("the game-over overlay never appeared")
-		await _settle(45)
+		await _settle(24)
 		await _shoot("07-game-over")
 
 		# Replay must return a clean, playable board rather than a half-torn-down
@@ -195,7 +195,7 @@ func _run() -> void:
 		var overlay := _find_overlay(game, "replay_pressed")
 		if overlay != null:
 			overlay.emit_signal("replay_pressed")
-			await _settle(60)
+			await _settle(30)
 			if game.board.is_game_over:
 				_failures.append("replay left the board in a game-over state")
 			if game._overlays.get_child_count() > 0:
@@ -226,7 +226,7 @@ func _run() -> void:
 ## Feeds one event straight into the view, for states a short run rarely reaches.
 func _apply_and_shoot(game: Node, event: Dictionary, name: String) -> void:
 	await game._apply(event)
-	await _settle(30)
+	await _settle(16)
 	await _shoot(name)
 
 ## Polls `condition` for up to `max_frames`. Returns whether it came true.

@@ -12,11 +12,16 @@ OUT_DIR="${1:-/tmp/tripop-shots}"
 LOG="$(mktemp)"
 trap 'rm -f "$LOG"' EXIT
 
+# 2x the project's canvas. The virtual framebuffer has no GPU and every pixel is
+# rasterised on the CPU, so drop to VISUAL_RES=390x844 on a slow host.
+RES="${VISUAL_RES:-780x1688}"
+
 rm -rf "$OUT_DIR"
-xvfb-run -a -s "-screen 0 780x1688x24" "$GODOT" --path "$PROJECT_DIR" \
+LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
+	xvfb-run -a -s "-screen 0 ${RES}x24" "$GODOT" --path "$PROJECT_DIR" \
 	--rendering-method gl_compatibility --rendering-driver opengl3 \
-	--resolution 780x1688 res://tests/screenshot.tscn -- --out="$OUT_DIR" >"$LOG" 2>&1
-status=$?
+	--resolution "$RES" res://tests/screenshot.tscn -- --out="$OUT_DIR" 2>&1 | tee "$LOG"
+status=${PIPESTATUS[0]}
 
 # The audio and V-Sync noise is expected under Xvfb and is not a failure.
 grep -vE "ALSA|libpulse|snd_|V-Sync|2D MSAA|Condition \"status < 0\"|All audio drivers" "$LOG"
