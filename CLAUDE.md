@@ -79,6 +79,14 @@ Detaylar ve App Store Connect adımları için `godot/README.md`.
   Tüm renkler `GameTheme` üzerinden geliyor; `is_light` açık temalarda yüzey/metin/orb
   yönünü ters çeviriyor. Oyun içinde tema değişimi koşuyu bozmadan yerinde uygulanıyor.
   `test_theme.gd` kontrast (WCAG AA) ve renk ayrımını doğruluyor.
+- Row bomb kendi seviyesindeki kutuları patlatır (tabandan sayılan seviye).
+  Hedefler tetiklenme anında uid ile yakalanıyor: eskiden seviye indeksi her
+  sütuna clamp'leniyordu (kısa sütun tepesindeki kutuyu kaybediyordu) ve
+  tetikleyen eşleşme silindikten sonra kendi sütununda boşluğa düşen kutu
+  patlıyordu.
+- Combo sayacı zincirleme patlamaları da sayıyor: bir hamlenin yol açtığı her
+  dalga sayaca ekleniyor (eskiden hamle başına 1). Oyuncunun sürüklemediği ama
+  onun hamlesinden doğan patlamalar artık comboya dahil.
 - Tasarım eklemeleri: kalınlaştırılmış time bar (6px -> 11px, alt safe area'nın üstünde),
   renk körü modu (kutulara daire/üçgen/kare/elmas sembolü, ayarlardan açılıyor).
 - Dikkat: yüksek skorlar sıfırlanıyor (NSUserDefaults -> user://tripop.cfg),

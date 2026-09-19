@@ -313,8 +313,23 @@ func _collect_specials(cells: Dictionary) -> Array:
 	for c in cells:
 		for r in cells[c]:
 			if r < columns[c].size() and columns[c][r].is_special():
-				out.append({"type": columns[c][r].special, "col": c, "row": r})
+				var entry := {"type": columns[c][r].special, "col": c, "row": r}
+				if entry["type"] == GameConfig.SpecialType.ROW_BOMB:
+					# Note the row-mates now, while they are all still standing.
+					# The blast resolves after the triggering match has cleared,
+					# by which point the level index no longer means what it did.
+					entry["victims"] = _uids_at_level(r)
+				out.append(entry)
 	return out
+
+## The boxes standing at `level` this instant — at most one per column, and none
+## for a column too short to reach it.
+func _uids_at_level(level: int) -> Array:
+	var uids: Array = []
+	for c in column_count:
+		if level < columns[c].size():
+			uids.append(columns[c][level].uid)
+	return uids
 
 func _describe_cells(cells: Dictionary) -> Array:
 	var out: Array = []
@@ -356,7 +371,7 @@ func _apply_specials(specials: Array) -> void:
 				GameConfig.SpecialType.COLUMN_BOMB:
 					_apply_column_bomb(s["col"], removals)
 				GameConfig.SpecialType.ROW_BOMB:
-					_apply_row_bomb(s["row"], removals)
+					_apply_row_bomb(s.get("victims", []), removals)
 				GameConfig.SpecialType.TIME_FREEZER:
 					_emit({"t": E_FREEZE, "duration": GameConfig.TIME_FREEZER_DURATION})
 				GameConfig.SpecialType.ROW_REMOVER:
@@ -385,15 +400,27 @@ func _apply_column_bomb(c: int, removals: Dictionary) -> void:
 		all_rows.append(i)
 	removals[c] = all_rows
 
-func _apply_row_bomb(row: int, removals: Dictionary) -> void:
+## Clears the boxes that were standing at the same level as the bomb, counting
+## rows up from the floor.
+##
+## Targets are matched by identity rather than by index. Two things went wrong
+## when this worked from the level number alone: it clamped the index into each
+## column's range, so a column too short to reach the level lost its top box as
+## though the blast bent to find a victim; and because the triggering match is
+## cleared before the blast resolves, the index in the bomb's own column had
+## already come to mean a box that fell down into the gap, which then popped for
+## no visible reason. Boxes already destroyed are simply not found.
+func _apply_row_bomb(victims: Array, removals: Dictionary) -> void:
+	if victims.is_empty():
+		return
 	for c in column_count:
-		if columns[c].is_empty():
-			continue
-		var clamped: int = clampi(row, 0, columns[c].size() - 1)
-		if not removals.has(c):
-			removals[c] = []
-		if not removals[c].has(clamped):
-			removals[c].append(clamped)
+		for r in columns[c].size():
+			if not victims.has(columns[c][r].uid):
+				continue
+			if not removals.has(c):
+				removals[c] = []
+			if not removals[c].has(r):
+				removals[c].append(r)
 
 func _apply_row_remover(removals: Dictionary) -> void:
 	for c in column_count:
@@ -410,7 +437,10 @@ func _apply_row_remover(removals: Dictionary) -> void:
 func _finish_cascade() -> void:
 	if _is_player_move:
 		if chain_count > 0:
-			_consecutive_match_streak += 1
+			# Every wave counts, not just the move that started them. A move whose
+			# cascade pops three times advances the combo by three: those pops are
+			# the player's doing even though they did not tap for each one.
+			_consecutive_match_streak += chain_count
 			if _consecutive_match_streak >= 2:
 				var bonus: int = GameConfig.BASE_MATCH_SCORE * (_consecutive_match_streak - 1)
 				_add_score(bonus)

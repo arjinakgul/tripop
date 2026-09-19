@@ -402,7 +402,10 @@ func _apply(event: Dictionary) -> void:
 			_combo.show_combo(event["count"], event["bonus"])
 			Sfx.play_combo(event["count"])
 			Juice.heavy_tap()
-			_shake(4.0 + float(event["count"]))
+			# Cascades feed the counter now, so a streak can climb well past the
+			# handful of moves it used to take. Cap the shake or a long chain
+			# rattles the screen harder than game over does.
+			_shake(minf(4.0 + float(event["count"]), 11.0))
 			_fx.ring(_combo.position, ComboDisplay.TIER_COLORS[
 				clampi(event["count"] - 2, 0, ComboDisplay.TIER_COLORS.size() - 1)],
 				150.0, 0.5)

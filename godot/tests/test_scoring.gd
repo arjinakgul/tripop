@@ -20,9 +20,9 @@ func test_chain_multiplier_applies_to_later_waves() -> void:
 	b.tap_column(0)
 	# Wave 1: six boxes in column 0 -> (100 + 50 * 3) * 1 = 250
 	# Wave 2: three 1s              -> 100 * 2            = 200
+	# Two waves means a combo of 2 -> 100 * (2 - 1)       = 100
 	# Column 2 still holds the lone 8, so there is no All Clear.
-	# The move produced a match, so the streak is 1 — not enough for a combo bonus.
-	eq(b.score, 250 + 200, "the second wave is doubled by the chain multiplier")
+	eq(b.score, 250 + 200 + 100, "the second wave is doubled by the chain multiplier")
 
 func test_all_clear_bonus() -> void:
 	var b := board_from([[9, 0, 0], [0], [9]])
@@ -85,3 +85,59 @@ func test_high_score_survives_a_worse_run() -> void:
 	b.high_score = 4200
 	b._trigger_game_over()
 	eq(b.high_score, 4200, "a lower score does not overwrite the best")
+
+
+# =============================================================================
+# Combo counting. Players reported that pops which cascade on their own were
+# invisible to the combo counter; every wave a move sets off now counts.
+# =============================================================================
+
+func test_a_cascade_counts_every_wave_toward_the_combo() -> void:
+	# One move, two waves: the 0-run and 2-run clear together, which drops three
+	# 1s into contact. The player tapped once but caused two pops.
+	var b := board_from([[1, 1, 0, 0, 0, 1, 2, 2], [2], [8]])
+	b.tap_column(1)
+	var e := b.tap_column(0)
+	eq(count_events(e, "pop"), 2, "the move produced two pop waves")
+	var combo := first_event(e, "combo")
+	ok(not combo.is_empty(), "a self-cascading pop still earns a combo")
+	eq(combo["count"], 2, "the combo counts both waves, not just the move")
+	eq(combo["bonus"], 100, "bonus is 100 * (count - 1)")
+
+func test_a_single_wave_move_alone_earns_no_combo() -> void:
+	# One pop is not a combo — the counter has to reach two.
+	var b := board_from([[9, 0, 0], [0], [9]])
+	b.tap_column(1)
+	var e := b.tap_column(0)
+	eq(count_events(e, "pop"), 1, "one wave")
+	eq(count_events(e, "combo"), 0, "and so no combo")
+
+func test_waves_accumulate_across_consecutive_moves() -> void:
+	# A two-wave cascade, then a one-wave match: 2 + 1 = 3.
+	var b := board_from([[1, 1, 0, 0, 0, 1, 2, 2], [2], [9, 3, 3], [3]])
+	b.tap_column(1)
+	b.tap_column(0)          # two waves -> combo 2
+	b.tap_column(3)
+	var e := b.tap_column(2) # one more wave -> combo 3
+	var combo := first_event(e, "combo")
+	ok(not combo.is_empty(), "the streak continues into the next move")
+	eq(combo["count"], 3, "two cascade waves plus one later wave")
+	eq(combo["bonus"], 200, "bonus tracks the larger count")
+
+func test_a_dud_move_still_resets_the_accumulated_waves() -> void:
+	var b := board_from([[1, 1, 0, 0, 0, 1, 2, 2], [2], [5], [6], [9, 3, 3], [3]])
+	b.tap_column(1)
+	b.tap_column(0)          # two waves -> combo 2
+	b.tap_column(2)
+	b.tap_column(3)          # dud move -> streak back to zero
+	b.tap_column(5)
+	var e := b.tap_column(4) # one wave -> not enough to combo again
+	eq(count_events(e, "combo"), 0, "the wave count restarts after a dud move")
+
+func test_a_pushed_row_does_not_feed_the_combo() -> void:
+	# Rows the game pushes in are not the player's doing, so waves they set off
+	# must not inflate the counter.
+	var b := board_from([[9, 0, 0], [0], [9]])
+	b.add_row()
+	var e := b.add_row()
+	eq(count_events(e, "combo"), 0, "a pushed row never emits a combo")

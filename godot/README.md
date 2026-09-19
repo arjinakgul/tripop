@@ -125,7 +125,7 @@ App Store Connect rejects a build number it has already seen.
 |---|---|
 | Bundle ID | `com.tripop` (unchanged, so this updates the existing listing) |
 | Team | `J6KMZQ3J2M` |
-| Version | `1.1.0`, build `8` (the Flutter build was `1.0.0+6`) |
+| Version | `1.1.0`, build `9` (the Flutter build was `1.0.0+6`) |
 | Orientation | Portrait only |
 | Deployment target | iOS 14.0 |
 | Renderer | GL Compatibility — see below, do not change casually |

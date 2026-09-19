@@ -145,19 +145,24 @@ func _run() -> void:
 		await _settle(20)
 		_check_view_matches_board(game, "after disabling colourblind shapes")
 
-		# Switching theme mid-run must restyle without losing the run.
-		var score_before: int = game.board.score
-		var boxes_before_theme: int = _total_boxes(game)
+		# Switching theme mid-run must restyle without losing the run. Hold the
+		# time bar first: this checks that a restyle leaves the board alone, and
+		# a row landing mid-sweep would otherwise look like the restyle did it.
 		for theme in GameTheme.all():
+			game._frozen_remaining = 999.0
+			var score_before: int = game.board.score
+			var boxes_before: int = _total_boxes(game)
 			Theming.set_theme(theme.id)
 			await _settle(35)
 			_check_view_matches_board(game, "after switching to theme %s" % theme.id)
-			if game.board.score != score_before or _total_boxes(game) != boxes_before_theme:
+			if game.board.score != score_before or _total_boxes(game) != boxes_before:
 				_failures.append("switching to theme %s disturbed the run" % theme.id)
 			await _shoot("05-theme-%s" % theme.id)
 		Theming.set_theme(GameTheme.DEFAULT_ID)
 		await _settle(25)
 		_check_view_matches_board(game, "after returning to the default theme")
+		game._frozen_remaining = 0.0
+		game._time_bar.set_frozen(false)
 
 		# Exercise the feedback paths that ordinary play rarely reaches in a
 		# short run: the combo banner and the frozen time bar.

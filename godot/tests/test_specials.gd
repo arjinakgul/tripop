@@ -26,18 +26,42 @@ func test_column_bomb_clears_its_whole_column() -> void:
 	eq(colors_of(b, 2), [7, 8], "other columns are untouched")
 	eq(count_events(e, "special_pop"), 1, "one special blast")
 
-func test_row_bomb_clears_across_every_column() -> void:
+func test_row_bomb_clears_the_level_it_sits_on() -> void:
 	var b := board_from(
 		[[5, 0, 0], [0], [7, 8, 9]],
 		[[NONE, ROW_BOMB, NONE], [NONE], []]
 	)
 	b.tap_column(1)
 	b.tap_column(0)
-	# The run occupied rows 1-2; after it clears, column 0 holds only the 5.
-	# The bomb fires at row 1, clamped per column to whatever height remains.
-	eq(colors_of(b, 0), [], "column 0's last box was at the clamped row")
-	eq(colors_of(b, 2).size(), 2, "one box removed from column 2")
-	eq(colors_of(b, 2), [7, 9], "and it was the row-1 box")
+	# The bomb sat at level 1. After its own run clears, column 0 is one box tall
+	# and so has nothing at level 1 — it keeps its floor box.
+	eq(colors_of(b, 0), [5], "column 0 has nothing standing at that level")
+	eq(colors_of(b, 2), [7, 9], "column 2 loses exactly its level-1 box")
+
+func test_row_bomb_spares_columns_too_short_to_reach_the_level() -> void:
+	# The regression this replaced: the row index was clamped into each column's
+	# range, so a short column lost its top box as if the blast bent to find it.
+	var b := board_from(
+		[[9, 9, 0, 0], [0], [1], [2, 3, 4, 5, 6]],
+		[[NONE, NONE, ROW_BOMB, NONE], [NONE], [], []]
+	)
+	b.tap_column(1)
+	b.tap_column(0)
+	# The bomb detonates at level 2.
+	eq(colors_of(b, 1), [], "the emptied column stays empty")
+	eq(colors_of(b, 2), [1], "a one-box column is untouched, not decapitated")
+	eq(colors_of(b, 3), [2, 3, 5, 6], "a tall column loses only its level-2 box")
+
+func test_row_bomb_on_the_floor_clears_every_column_base() -> void:
+	var b := board_from(
+		[[0, 0, 0], [7, 8], [9]],
+		[[ROW_BOMB, NONE, NONE], [], []]
+	)
+	# Resolve the staged match directly so the bomb fires from level 0.
+	b._is_player_move = true
+	b._resolve_matches()
+	eq(colors_of(b, 1), [8], "column 1 loses its floor box")
+	eq(colors_of(b, 2), [], "a one-box column loses that box, which is at level 0")
 
 func test_time_freezer_emits_a_freeze() -> void:
 	var b := board_with_special(FREEZER)
@@ -120,3 +144,22 @@ func test_special_spawn_rate_is_about_12_percent() -> void:
 	var rate := float(specials) / float(trials)
 	ok(absf(rate - GameConfig.SPECIAL_SPAWN_CHANCE) < 0.01,
 		"observed spawn rate %.4f should be near 0.12" % rate)
+
+func test_row_bomb_does_not_hit_a_box_that_fell_into_its_level() -> void:
+	# The blast resolves after its own match has cleared, so the bomb's column
+	# has already collapsed. Targeting by level index would hit whichever box
+	# dropped into that slot — a box that was never on the bomb's row, popping
+	# somewhere visibly higher up.
+	#
+	# Column 0 holds two runs that clear together: the 0s at levels 1-3 (the bomb
+	# among them) and the 8s at levels 5-7. That leaves the 9 and the 7, and the
+	# 7 settles into level 1 where the bomb used to be. It was never on the
+	# bomb's row, so it has to survive.
+	var b := board_from(
+		[[9, 0, 0, 0, 7, 8, 8], [8], [1, 2, 3, 4, 5]],
+		[[NONE, ROW_BOMB, NONE, NONE, NONE, NONE, NONE], [NONE], []]
+	)
+	b.tap_column(1)
+	b.tap_column(0)
+	eq(colors_of(b, 0), [9, 7], "the box that fell into the vacated level survives")
+	eq(colors_of(b, 2), [1, 3, 4, 5], "the real level-1 box in another column goes")
