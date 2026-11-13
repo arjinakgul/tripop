@@ -26,11 +26,11 @@ class GameConfig {
 
   // Time bar süreleri (satır sayısına göre)
   static const Map<int, double> timeBarDurations = {
-    0: 4.0,
-    10: 3.2,
-    20: 2.5,
-    30: 2.0,
-    40: 1.5,
+    0: 3.0,
+    5: 2.6,
+    12: 2.2,
+    20: 1.8,
+    30: 1.5,
   };
   static const double minTimeBarDuration = 1.5;
 
@@ -45,6 +45,22 @@ class GameConfig {
 
   // Uyarı eşiği
   static const int warningThreshold = 13;
+
+  // Reklam: kapalı tutuluyor; true yapınca rewarded continue otomatik aktif olur.
+  static const bool adsEnabled = true;
+
+  // Interstitial: her N oyunda bir, en az M saniye aralıkla.
+  static const int interstitialFrequency = 5;
+  static const int interstitialMinIntervalSeconds = 90;
+
+  /// Easter egg promosyon kodları. Sürüm güncellemelerinde değiştirilebilir
+  /// (sosyal medya yayılma savunması). Mevcut unlock'lar korunur — flag
+  /// storage'da true kalır, kodun listeden çıkması mevcut kullanıcıyı etkilemez.
+  static const List<String> validAdFreeCodes = [
+    'TRIPOPVIP',   // genel
+    'FAMILY2026',  // aile/yakın
+    'BETATEST',    // beta'cılar
+  ];
 
   /// Eklenen satır sayısına göre time bar süresini döner
   static double getTimeBarDuration(int totalRowsAdded) {

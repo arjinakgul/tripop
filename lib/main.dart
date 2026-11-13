@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'screens/main_menu_screen.dart';
 import 'screens/game_screen.dart';
 import 'services/storage_service.dart';
 import 'services/audio_service.dart';
+import 'services/ad_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,14 +29,29 @@ void main() async {
   await audio.init();
   audio.setEnabled(storage.isSoundEnabled);
 
-  runApp(TripopApp(storage: storage, audio: audio));
+  final ads = AdService();
+  // Ads init artık consent flow'u (UMP + iOS ATT) yönetir; runApp'i bloklamaz.
+  // Kullanıcı menüyü görür, arka planda consent prompt'ları sırayla yükselir.
+  unawaited(
+    ads.init(storage: storage).catchError((Object e) {
+      debugPrint('[main] AdService init error: $e');
+    }),
+  );
+
+  runApp(TripopApp(storage: storage, audio: audio, ads: ads));
 }
 
 class TripopApp extends StatefulWidget {
   final StorageService storage;
   final AudioService audio;
+  final AdService ads;
 
-  const TripopApp({super.key, required this.storage, required this.audio});
+  const TripopApp({
+    super.key,
+    required this.storage,
+    required this.audio,
+    required this.ads,
+  });
 
   @override
   State<TripopApp> createState() => _TripopAppState();
@@ -160,6 +178,8 @@ class _TripopAppState extends State<TripopApp> {
             ? GameScreen(
                 highScore: widget.storage.highScore,
                 audioService: widget.audio,
+                storageService: widget.storage,
+                adService: widget.ads,
                 columnCount: _selectedColumnCount,
                 colorCount: _selectedColorCount,
                 onMainMenu: () {
@@ -173,6 +193,7 @@ class _TripopAppState extends State<TripopApp> {
               )
             : MainMenuScreen(
                 highScore: widget.storage.highScore,
+                storage: widget.storage,
                 onPlay: (int cols, int colors) {
                   setState(() {
                     _isPlaying = true;

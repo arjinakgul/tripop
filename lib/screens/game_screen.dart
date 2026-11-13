@@ -2,6 +2,8 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import '../game/tripop_game.dart';
 import '../services/audio_service.dart';
+import '../services/storage_service.dart';
+import '../services/ad_service.dart';
 import 'pause_overlay.dart';
 import 'game_over_overlay.dart';
 
@@ -10,6 +12,8 @@ class GameScreen extends StatefulWidget {
   final VoidCallback onMainMenu;
   final Function(int score) onGameEnd;
   final AudioService? audioService;
+  final StorageService? storageService;
+  final AdService? adService;
   final int columnCount;
   final int colorCount;
 
@@ -19,6 +23,8 @@ class GameScreen extends StatefulWidget {
     required this.onMainMenu,
     required this.onGameEnd,
     this.audioService,
+    this.storageService,
+    this.adService,
     this.columnCount = 3,
     this.colorCount = 3,
   });
@@ -36,6 +42,7 @@ class _GameScreenState extends State<GameScreen> {
     _game = TripopGame(
       columnCount: widget.columnCount,
       colorCount: widget.colorCount,
+      storageService: widget.storageService,
     )
       ..highScore = widget.highScore
       ..audioService = widget.audioService
@@ -72,6 +79,14 @@ class _GameScreenState extends State<GameScreen> {
                       });
                     },
                     onMainMenu: widget.onMainMenu,
+                    adService: widget.adService,
+                    storageService: widget.storageService,
+                    hasUsedContinue: _game.hasUsedContinueThisRun,
+                    onContinue: () {
+                      setState(() {
+                        _game.applyContinue();
+                      });
+                    },
                   ),
             },
           ),

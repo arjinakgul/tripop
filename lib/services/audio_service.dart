@@ -4,6 +4,11 @@ class AudioService {
   bool _enabled = true;
   bool _initialized = false;
 
+  // High-frequency sounds use AudioPool to avoid stutter on chain reactions
+  AudioPool? _popPool;
+  AudioPool? _tapPool;
+  AudioPool? _dropPool;
+
   bool get isEnabled => _enabled;
 
   Future<void> init() async {
@@ -19,9 +24,13 @@ class AudioService {
         'warning.wav',
         'game_over.wav',
       ]);
+
+      _popPool = await FlameAudio.createPool('pop.wav', maxPlayers: 4);
+      _tapPool = await FlameAudio.createPool('tap.wav', maxPlayers: 4);
+      _dropPool = await FlameAudio.createPool('drop.wav', maxPlayers: 4);
+
       _initialized = true;
     } catch (_) {
-      // Ses dosyaları yüklenemezse sessiz devam et
       _initialized = false;
     }
   }
@@ -32,7 +41,7 @@ class AudioService {
 
   void playTap() {
     if (!_enabled || !_initialized) return;
-    FlameAudio.play('tap.wav', volume: 0.5);
+    _tapPool?.start(volume: 0.5);
   }
 
   void playDeselect() {
@@ -42,12 +51,12 @@ class AudioService {
 
   void playDrop() {
     if (!_enabled || !_initialized) return;
-    FlameAudio.play('drop.wav', volume: 0.6);
+    _dropPool?.start(volume: 0.6);
   }
 
   void playPop() {
     if (!_enabled || !_initialized) return;
-    FlameAudio.play('pop.wav', volume: 0.7);
+    _popPool?.start(volume: 0.7);
   }
 
   void playCombo(int chain) {

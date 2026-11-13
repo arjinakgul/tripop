@@ -42,7 +42,7 @@ class ScoreDisplay extends PositionComponent {
     )..layout();
     _bestLabelPainter ??= TextPainter(
       text: TextSpan(
-        text: 'EN \u0130Y\u0130',
+        text: 'BEST',
         style: TextStyle(
           color: Colors.white.withValues(alpha: 0.3),
           fontSize: 9,

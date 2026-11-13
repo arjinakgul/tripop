@@ -58,7 +58,7 @@ class _PauseOverlayState extends State<PauseOverlay> {
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  'DURAKLATILDI',
+                  'PAUSED',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.9),
                     fontSize: 22,
@@ -94,7 +94,7 @@ class _PauseOverlayState extends State<PauseOverlay> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Ses Efektleri',
+                              'Sound Effects',
                               style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.7),
                                 fontSize: 14,
@@ -122,14 +122,14 @@ class _PauseOverlayState extends State<PauseOverlay> {
                   ),
 
                 _buildButton(
-                  'DEVAM ET',
+                  'RESUME',
                   widget.onResume,
                   const Color(0xFF3B82F6),
                   Icons.play_arrow_rounded,
                 ),
                 const SizedBox(height: 12),
                 _buildButton(
-                  'ANA MEN\u00dc',
+                  'MAIN MENU',
                   widget.onMainMenu,
                   Colors.white.withValues(alpha: 0.1),
                   Icons.home_rounded,

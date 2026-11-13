@@ -1,15 +1,19 @@
 import 'dart:math';
+import 'package:flame/components.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import '../models/enums.dart';
-import '../models/game_box.dart';
 import '../services/audio_service.dart';
+import '../services/storage_service.dart';
 import 'config/game_config.dart';
 import 'components/box_component.dart';
 import 'components/column_component.dart';
 import 'components/time_bar_component.dart';
 import 'components/score_display.dart';
 import 'components/combo_display.dart';
+import 'services/match_resolver.dart';
+import 'services/special_effects_handler.dart';
+import 'services/spawner.dart';
 
 class TripopGame extends FlameGame {
   final int columnCount;
@@ -21,7 +25,19 @@ class TripopGame extends FlameGame {
   /// Flutter'dan gelen safe area top değeri (pause butonu ile sütun çakışmasını önler)
   double safeAreaTop = 47.0;
 
-  TripopGame({this.columnCount = 3, this.colorCount = 3});
+  TripopGame({
+    this.columnCount = 3,
+    this.colorCount = 3,
+    this.storageService,
+  });
+
+  /// Onboarding/persistence için. main.dart'tan inject edilir.
+  /// Null ise tutorial flag persiste edilmez (tutorial her oyunda kapalı sayılır).
+  StorageService? storageService;
+
+  /// Bu oyun oturumu içinde tutorial flag'in zaten set edildiğini takip eder
+  /// — aynı oturumda çoklu set'i ve çoklu disk yazımını engeller.
+  bool _firstGameMarked = false;
 
   // Oyun durumu
   int score = 0;
@@ -34,6 +50,9 @@ class TripopGame extends FlameGame {
   bool isGameOver = false;
   bool isPaused = false;
   bool isAnimating = false;
+
+  // Rewarded "continue" — her run'da bir kez kullanılabilir.
+  bool hasUsedContinueThisRun = false;
 
   // Input queue — animasyon sırasında yapılan tap'ı sakla
   int? _queuedColumnTap;
@@ -57,6 +76,8 @@ class TripopGame extends FlameGame {
 
   // Servisler
   AudioService? audioService;
+  late final SpecialEffectsHandler _specialEffects;
+  late final Spawner _spawner;
 
   // Time bar
   double _timeBarElapsed = 0.0;
@@ -130,65 +151,51 @@ class TripopGame extends FlameGame {
       add(col);
     }
 
-    _placeInitialBoxes();
+    _specialEffects = SpecialEffectsHandler(
+      columns: columns,
+      addParticle: add,
+      audioServiceGetter: () => audioService,
+      addScore: _addScoreFromSpecial,
+      activateTimeFreeze: _activateTimeFreeze,
+      requestRowAdd: () => _pendingRowAdd = true,
+    );
+
+    _spawner = Spawner(
+      columns: columns,
+      activeColors: _activeColors,
+      random: _random,
+      getTotalRowsAdded: () => totalRowsAdded,
+      incrementTotalRowsAdded: () => totalRowsAdded++,
+      setIsAnimating: (v) => isAnimating = v,
+      resetChain: () {
+        chainCount = 0;
+        _isPlayerMove = false;
+      },
+      checkMatches: _checkMatches,
+      // Future ignore — Spawner senkron kontrol akışı için sadece tetikleme bekliyor.
+      // _triggerGameOver içindeki async storage yazımı arka planda biter,
+      // overlay açılmadan önce await edildiği için race yok.
+      triggerGameOver: () => _triggerGameOver(),
+      audioServiceGetter: () => audioService,
+      isFirstGame: () => storageService?.hasPlayedFirstGame == false,
+    );
+
+    _spawner.placeInitialBoxes();
   }
 
-  void _placeInitialBoxes() {
-    for (int row = 0; row < GameConfig.initialRows; row++) {
-      _addRowWithoutMatches();
-    }
+  void _addScoreFromSpecial(int delta) {
+    score += delta;
+    scoreDisplay.score = score;
+    scoreDisplay.animateScoreBump();
+    onScoreChanged?.call(score);
   }
 
-  void _addRowWithoutMatches() {
-    final rowColors = <BoxColor>[];
-
-    for (int col = 0; col < columnCount; col++) {
-      BoxColor color;
-      int attempts = 0;
-      do {
-        color = _activeColors[_random.nextInt(_activeColors.length)];
-        attempts++;
-      } while (_wouldCreateMatch(col, color) && attempts < 20);
-      rowColors.add(color);
-    }
-
-    for (int col = 0; col < columnCount; col++) {
-      final box = GameBox(
-        color: rowColors[col],
-        columnIndex: col,
-        rowIndex: columns[col].boxCount,
-      );
-      columns[col].addBox(box);
-    }
-  }
-
-  bool _wouldCreateMatch(int colIndex, BoxColor color) {
-    final column = columns[colIndex];
-    if (column.boxCount < GameConfig.matchRequired - 1) return false;
-
-    int consecutive = 0;
-    for (int i = column.boxCount - 1; i >= 0; i--) {
-      if (column.boxes[i].color == color) {
-        consecutive++;
-        if (consecutive >= GameConfig.matchRequired - 1) return true;
-      } else {
-        break;
-      }
-    }
-    return false;
-  }
-
-  SpecialType? _rollSpecialType() {
-    if (totalRowsAdded < GameConfig.specialMinRowsAdded) return null;
-    if (_random.nextDouble() >= GameConfig.specialSpawnChance) return null;
-
-    final roll = _random.nextDouble();
-    double cumulative = 0.0;
-    for (final entry in GameConfig.specialWeights.entries) {
-      cumulative += entry.value;
-      if (roll < cumulative) return entry.key;
-    }
-    return null;
+  void _activateTimeFreeze() {
+    _isTimeFrozen = true;
+    _timeFreezeRemaining = GameConfig.timeFreezerDuration;
+    _timeBarElapsed = 0.0;
+    timeBar.progress = 0.0;
+    timeBar.setFrozen(true);
   }
 
   void setHolding(bool value) {
@@ -234,6 +241,8 @@ class TripopGame extends FlameGame {
       return;
     }
 
+    _markFirstGamePlayed();
+
     isAnimating = true;
     audioService?.playDrop();
 
@@ -267,33 +276,7 @@ class TripopGame extends FlameGame {
   }
 
   void _checkMatches() {
-    final allMatches = <int, Set<int>>{};
-
-    for (int col = 0; col < columnCount; col++) {
-      final column = columns[col];
-      if (column.boxCount < GameConfig.matchRequired) continue;
-
-      int start = 0;
-      while (start < column.boxCount) {
-        int end = start;
-        final color = column.boxes[start].color;
-
-        while (end + 1 < column.boxCount &&
-            column.boxes[end + 1].color == color) {
-          end++;
-        }
-
-        final matchLen = end - start + 1;
-        if (matchLen >= GameConfig.matchRequired) {
-          allMatches.putIfAbsent(col, () => {});
-          for (int i = start; i <= end; i++) {
-            allMatches[col]!.add(i);
-          }
-        }
-
-        start = end + 1;
-      }
-    }
+    final allMatches = MatchResolver.findMatches(columns);
 
     if (allMatches.isEmpty) {
       // Ardışık hamle combo sistemi
@@ -341,10 +324,10 @@ class TripopGame extends FlameGame {
     int totalMatchScore = 0;
     for (final entry in allMatches.entries) {
       final matchSize = entry.value.length;
-      final baseScore = GameConfig.baseMatchScore +
-          GameConfig.extraBoxBonus *
-              max(0, matchSize - GameConfig.matchRequired);
-      totalMatchScore += baseScore as int;
+      final extras = max(0, matchSize - GameConfig.matchRequired);
+      final baseScore =
+          GameConfig.baseMatchScore + GameConfig.extraBoxBonus * extras;
+      totalMatchScore += baseScore;
     }
     totalMatchScore *= max(1, chainCount);
 
@@ -396,14 +379,15 @@ class TripopGame extends FlameGame {
 
   void _removeMatchedBoxes(Map<int, Set<int>> matches) {
     // Silmeden ÖNCE eşlesenlerdeki özel kutuları topla
-    final triggeredSpecials = <({SpecialType type, int col, int row})>[];
+    final triggeredSpecials = <SpecialTrigger>[];
     for (final entry in matches.entries) {
       final colIdx = entry.key;
       for (final rowIdx in entry.value) {
         if (rowIdx < columns[colIdx].boxes.length) {
           final box = columns[colIdx].boxes[rowIdx];
           if (box.specialType != null) {
-            triggeredSpecials.add((type: box.specialType!, col: colIdx, row: rowIdx));
+            triggeredSpecials
+                .add((type: box.specialType!, col: colIdx, row: rowIdx));
           }
         }
       }
@@ -419,7 +403,7 @@ class TripopGame extends FlameGame {
 
     // Özel efektler varsa tetikle, sonra gravity
     if (triggeredSpecials.isNotEmpty) {
-      _triggerSpecialEffects(triggeredSpecials, onComplete: () {
+      _specialEffects.triggerSpecialEffects(triggeredSpecials, onComplete: () {
         _doPostRemovalGravity();
       });
       return;
@@ -453,216 +437,29 @@ class TripopGame extends FlameGame {
     }
   }
 
-  void _triggerSpecialEffects(
-    List<({SpecialType type, int col, int row})> specials,
-    {VoidCallback? onComplete}
-  ) {
-    final specialRemovals = <int, Set<int>>{};
-
-    for (final s in specials) {
-      switch (s.type) {
-        case SpecialType.columnBomb:
-          _applyColumnBomb(s.col, specialRemovals);
-        case SpecialType.rowBomb:
-          _applyRowBomb(s.row, specialRemovals);
-        case SpecialType.timeFreezer:
-          _applyTimeFreezer();
-        case SpecialType.rowRemover:
-          _applyRowRemover(specialRemovals);
-        case SpecialType.rowAdder:
-          _pendingRowAdd = true;
-      }
-
-      if (s.type != SpecialType.rowAdder) {
-        score += GameConfig.specialEffectScore;
-        scoreDisplay.score = score;
-        scoreDisplay.animateScoreBump();
-        onScoreChanged?.call(score);
-      }
+  void _markFirstGamePlayed() {
+    if (_firstGameMarked) return;
+    final svc = storageService;
+    if (svc == null) return;
+    if (svc.hasPlayedFirstGame) {
+      _firstGameMarked = true;
+      return;
     }
-
-    // rowAdder negatif efekt — woosh sesi çal, diğerleri special sesi
-    final hasNonRowAdder = specials.any((s) => s.type != SpecialType.rowAdder);
-    final hasRowAdder = specials.any((s) => s.type == SpecialType.rowAdder);
-    if (hasNonRowAdder) audioService?.playSpecial();
-    if (hasRowAdder) audioService?.playRowAdd();
-
-    if (specialRemovals.isNotEmpty) {
-      _animateSpecialRemovals(specialRemovals, onComplete: onComplete, triggerType: specials.first.type);
-    } else {
-      onComplete?.call();
-    }
+    _firstGameMarked = true;
+    svc.setHasPlayedFirstGame(true);
   }
 
-  void _applyColumnBomb(int colIndex, Map<int, Set<int>> removals) {
-    final column = columns[colIndex];
-    if (column.isEmpty) return;
-    removals[colIndex] = Set<int>.from(List.generate(column.boxCount, (i) => i));
-  }
-
-  void _applyRowBomb(int rowIndex, Map<int, Set<int>> removals) {
-    for (int col = 0; col < columnCount; col++) {
-      if (columns[col].isEmpty) continue;
-      final clampedRow = rowIndex.clamp(0, columns[col].boxCount - 1);
-      removals.putIfAbsent(col, () => {});
-      removals[col]!.add(clampedRow);
-    }
-  }
-
-  void _applyTimeFreezer() {
-    _isTimeFrozen = true;
-    _timeFreezeRemaining = GameConfig.timeFreezerDuration;
-    _timeBarElapsed = 0.0;
-    timeBar.progress = 0.0;
-    timeBar.setFrozen(true);
-  }
-
-  void _applyRowRemover(Map<int, Set<int>> removals) {
-    for (int col = 0; col < columnCount; col++) {
-      if (columns[col].boxCount > 0) {
-        removals.putIfAbsent(col, () => {});
-        removals[col]!.add(0);
-      }
-    }
-  }
-
-  void _animateSpecialRemovals(
-    Map<int, Set<int>> removals,
-    {VoidCallback? onComplete, SpecialType? triggerType}
-  ) {
-    int pendingAnimations = 0;
-
-    // Silmeden ÖNCE zincirleme özel kutuları topla
-    final chainedSpecials = <({SpecialType type, int col, int row})>[];
-    for (final entry in removals.entries) {
-      final col = entry.key;
-      for (final idx in entry.value) {
-        if (idx < columns[col].boxes.length) {
-          final box = columns[col].boxes[idx];
-          if (box.specialType != null) {
-            chainedSpecials.add((type: box.specialType!, col: col, row: idx));
-          }
-        }
-      }
-    }
-
-    for (final entry in removals.entries) {
-      final col = entry.key;
-      final indices = entry.value;
-      for (final idx in indices) {
-        if (idx < columns[col].boxComponents.length) {
-          pendingAnimations++;
-          final boxComp = columns[col].boxComponents[idx];
-          final boxColor = columns[col].boxes[idx].color.color;
-
-          final globalPos = columns[col].absolutePosition + boxComp.position;
-          final boxSpecial = columns[col].boxes[idx].specialType;
-          final effectType = boxSpecial ?? triggerType;
-          if (effectType != null) {
-            add(BoxComponent.createSpecialParticles(effectType, globalPos, boxComp.size));
-          } else {
-            add(BoxComponent.createPopParticles(globalPos, boxColor, boxComp.size));
-          }
-
-          boxComp.animatePop(onComplete: () {
-            pendingAnimations--;
-            if (pendingAnimations == 0) {
-              // Kutuları sil
-              for (final e in removals.entries) {
-                final removed = columns[e.key].removeBoxesAt(e.value);
-                for (final (_, comp) in removed) {
-                  if (comp.isMounted) comp.removeFromParent();
-                }
-              }
-              // Zincirleme özel efektler varsa tetikle
-              if (chainedSpecials.isNotEmpty) {
-                _triggerSpecialEffects(chainedSpecials, onComplete: onComplete);
-              } else {
-                onComplete?.call();
-              }
-            }
-          });
-        }
-      }
-    }
-
-    if (pendingAnimations == 0) {
-      // Kutuları sil (hiç animasyon yoksa)
-      for (final e in removals.entries) {
-        final removed = columns[e.key].removeBoxesAt(e.value);
-        for (final (_, comp) in removed) {
-          if (comp.isMounted) comp.removeFromParent();
-        }
-      }
-      if (chainedSpecials.isNotEmpty) {
-        _triggerSpecialEffects(chainedSpecials, onComplete: onComplete);
-      } else {
-        onComplete?.call();
-      }
-    }
-  }
-
-  void _addNewRow() {
-    for (int col = 0; col < columnCount; col++) {
-      if (columns[col].isFull) {
-        _triggerGameOver();
-        return;
-      }
-    }
-
-    totalRowsAdded++;
-    isAnimating = true;
-    audioService?.playRowAdd();
-
-    for (int col = 0; col < columnCount; col++) {
-      for (int i = 0; i < columns[col].boxes.length; i++) {
-        columns[col].boxes[i].rowIndex = i + 1;
-      }
-
-      final color = _activeColors[_random.nextInt(_activeColors.length)];
-      final box = GameBox(
-        color: color,
-        specialType: _rollSpecialType(),
-        columnIndex: col,
-        rowIndex: 0,
-      );
-
-      columns[col].boxes.insert(0, box);
-      final comp = BoxComponent(gameBox: box, width: columns[col].boxWidth, height: columns[col].boxHeight);
-      comp.position = columns[col].boxPositionAt(-1);
-      columns[col].boxComponents.insert(0, comp);
-      columns[col].add(comp);
-    }
-
-    int pendingPushUp = 0;
-    for (int col = 0; col < columnCount; col++) {
-      pendingPushUp++;
-      columns[col].pushUpBoxes(onComplete: () {
-        pendingPushUp--;
-        if (pendingPushUp == 0) {
-          isAnimating = false;
-          _isPlayerMove = false;
-          chainCount = 0;
-          _checkMatches();
-
-          for (int c = 0; c < columnCount; c++) {
-            if (columns[c].boxCount > GameConfig.maxColumnHeight) {
-              _triggerGameOver();
-              return;
-            }
-          }
-        }
-      });
-    }
-  }
-
-  void _triggerGameOver() {
+  Future<void> _triggerGameOver() async {
     isGameOver = true;
     audioService?.playGameOver();
 
     if (score > highScore) {
       highScore = score;
     }
+
+    // Sayaç inkrement'ini await ediyoruz ki overlay açıldığında storage'tan
+    // güncel gamesPlayedCount okunabilsin (interstitial frequency kararı için).
+    await storageService?.incrementGamesPlayed();
 
     onGameOver?.call();
     overlays.add('gameOver');
@@ -699,7 +496,7 @@ class TripopGame extends FlameGame {
         _timeBarElapsed = 0.0;
         timeBar.progress = 0.0;
         if (!isAnimating) {
-          _addNewRow();
+          _spawner.addNewRow();
         }
       }
     }
@@ -707,11 +504,14 @@ class TripopGame extends FlameGame {
     // Deferred rowAdder efekti
     if (_pendingRowAdd && !isAnimating) {
       _pendingRowAdd = false;
-      _addNewRow();
+      _spawner.addNewRow();
     }
   }
 
   void reset() {
+    // Orphan particles cleanup on game reset
+    children.whereType<ParticleSystemComponent>().toList().forEach(remove);
+
     for (final col in columns) {
       for (final comp in col.boxComponents) {
         comp.removeFromParent();
@@ -737,6 +537,7 @@ class TripopGame extends FlameGame {
     _isTimeFrozen = false;
     _timeFreezeRemaining = 0.0;
     _pendingRowAdd = false;
+    hasUsedContinueThisRun = false;
 
     scoreDisplay.score = 0;
     scoreDisplay.highScore = highScore;
@@ -747,7 +548,53 @@ class TripopGame extends FlameGame {
     overlays.remove('gameOver');
     overlays.remove('pause');
 
-    _placeInitialBoxes();
+    _spawner.placeInitialBoxes();
+  }
+
+  /// Rewarded ad sonrası ikinci şans. Her sütunun en üstünden 8 box temizler,
+  /// score korunur, time bar ve combo state sıfırlanır. Run başına 1 kez.
+  void applyContinue() {
+    if (hasUsedContinueThisRun) return;
+    hasUsedContinueThisRun = true;
+
+    const int rowsToClear = 8;
+
+    for (final col in columns) {
+      final removeCount =
+          col.boxComponents.length < rowsToClear ? col.boxComponents.length : rowsToClear;
+      if (removeCount == 0) continue;
+
+      // En üstteki N box'ın index'leri (boxes listesi alttan üste — son N indeks)
+      final startIdx = col.boxComponents.length - removeCount;
+      final indices = <int>{
+        for (int i = startIdx; i < col.boxComponents.length; i++) i,
+      };
+
+      final removed = col.removeBoxesAt(indices);
+      for (final (_, comp) in removed) {
+        if (comp.isMounted) comp.removeFromParent();
+      }
+    }
+
+    chainCount = 0;
+    _consecutiveMatchStreak = 0;
+    _isPlayerMove = false;
+    selectedColumnIndex = null;
+    _queuedColumnTap = null;
+    _isHolding = false;
+    _isTimeFrozen = false;
+    _timeFreezeRemaining = 0.0;
+    _pendingRowAdd = false;
+    _timeBarElapsed = 0.0;
+
+    timeBar.progress = 0.0;
+    timeBar.setFrozen(false);
+    comboDisplay.hide();
+
+    isGameOver = false;
+    isAnimating = false;
+    isPaused = false;
+    overlays.remove('gameOver');
   }
 
   void pause() {

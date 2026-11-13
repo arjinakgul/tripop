@@ -6,6 +6,10 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>GADApplicationIdentifier</key>
+	<string>ca-app-pub-5415621372972301~4513896040</string>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Allow tracking to receive ads more relevant to you. The game works either way.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Tripop</string>
 	<key>CFBundleExecutable</key>
