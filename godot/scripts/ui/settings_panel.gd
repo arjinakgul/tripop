@@ -14,16 +14,25 @@ func _rebuild() -> void:
 	_build()
 
 func _build() -> void:
-	add_child(_toggle("Ses Efektleri", Storage.sound_enabled,
+	add_child(_toggle(L.t("sound"), Storage.sound_enabled,
 		func(on: bool) -> void: Storage.set_sound_enabled(on)))
-	add_child(_toggle("Titreşim", Storage.haptics_enabled,
+	add_child(_toggle(L.t("haptics"), Storage.haptics_enabled,
 		func(on: bool) -> void:
 			Storage.set_haptics_enabled(on)
 			if on:
 				Juice.medium_tap()))
-	add_child(_toggle("Renk Körü Modu", Storage.colorblind_shapes,
+	add_child(_toggle(L.t("colorblind"), Storage.colorblind_shapes,
 		func(on: bool) -> void: Storage.set_colorblind_shapes(on)))
 	add_child(_theme_picker())
+	# Where a consent form applies (GDPR regions), the player must be able to
+	# reopen it. Google requires the entry point; it is hidden everywhere else.
+	if Ads.has_privacy_options():
+		var privacy := UiKit.button(L.t("privacy_options"), Theming.surface(0.10),
+			Theming.text(0.7))
+		privacy.add_theme_font_size_override("font_size", 13)
+		privacy.custom_minimum_size = Vector2(0, 44)
+		privacy.pressed.connect(func() -> void: Ads.show_privacy_options())
+		add_child(privacy)
 
 func _row_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -69,7 +78,7 @@ func _theme_picker() -> Control:
 	column.add_theme_constant_override("separation", 8)
 	row.add_child(column)
 
-	var label := UiKit.label("Tema", 15, Theming.text(0.78), 0, false)
+	var label := UiKit.label(L.t("theme"), 15, Theming.text(0.78), 0, false)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	column.add_child(label)
 
@@ -88,7 +97,7 @@ func _swatch(theme: GameTheme) -> Control:
 	button.custom_minimum_size = Vector2(0, 58)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_NONE
-	button.tooltip_text = theme.display_name
+	button.tooltip_text = L.t("theme_" + theme.id)
 
 	for state in ["normal", "hover", "pressed", "focus"]:
 		var style := StyleBoxFlat.new()
@@ -118,7 +127,7 @@ func _swatch(theme: GameTheme) -> Control:
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dots.add_child(chip)
 
-	var name_label := UiKit.label(theme.display_name, 10,
+	var name_label := UiKit.label(L.t("theme_" + theme.id), 10,
 		Color(theme.text.r, theme.text.g, theme.text.b, 0.85), 0, false)
 	content.add_child(name_label)
 

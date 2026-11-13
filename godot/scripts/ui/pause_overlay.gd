@@ -33,16 +33,16 @@ func _build() -> void:
 	column.add_theme_constant_override("separation", 14)
 	panel.add_child(column)
 
-	column.add_child(UiKit.label("DURAKLATILDI", 22, Theming.text(0.92), 4))
+	column.add_child(UiKit.label(L.t("paused"), 22, Theming.text(0.92), 4))
 	column.add_child(_spacer(2))
 	column.add_child(SettingsPanel.new())
 	column.add_child(_spacer(2))
 
-	var resume := UiKit.button("DEVAM ET", UiKit.accent())
+	var resume := UiKit.button(L.t("resume"), UiKit.accent())
 	resume.pressed.connect(func() -> void: resume_pressed.emit())
 	column.add_child(resume)
 
-	var menu := UiKit.button("ANA MENÜ", Theming.surface(0.16), Theming.text(0.85))
+	var menu := UiKit.button(L.t("main_menu"), Theming.surface(0.16), Theming.text(0.85))
 	menu.pressed.connect(func() -> void: menu_pressed.emit())
 	column.add_child(menu)
 

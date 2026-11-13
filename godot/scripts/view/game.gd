@@ -45,6 +45,9 @@ var _warned_columns := {}
 var _last_score_delta := 0
 var _needs_resync := false
 
+var _hint: Control = null
+var _hint_step := 0
+
 var _pause_button: Button
 var _background: ColorRect
 var _bg_material: ShaderMaterial
@@ -248,6 +251,7 @@ func _start_run() -> void:
 	_finished = false
 	_holding = false
 	_combo.hide_now()
+	_show_first_run_hint()
 
 ## Rebuilds every box node from the board. Used on start, resize, restart and by
 ## the watchdog — it is always safe to call.
@@ -377,9 +381,11 @@ func _apply(event: Dictionary) -> void:
 			await _wait(0.12)
 
 		Board.E_MOVE:
+			_advance_hint(1)
 			await _play_move(event)
 
 		Board.E_POP:
+			_advance_hint(2)
 			await _play_pop(event["cells"], event["chain"], -1)
 
 		Board.E_SPECIAL_POP:
@@ -424,6 +430,8 @@ func _apply(event: Dictionary) -> void:
 			_bar_elapsed = 0.0
 
 		Board.E_ROW_ADD:
+			if _hint_step >= 2:
+				_advance_hint(3)
 			await _play_row_add(event["cells"])
 
 		Board.E_GAME_OVER:
@@ -535,14 +543,130 @@ func _play_game_over(event: Dictionary) -> void:
 	_shake(12.0, 0.5)
 	await _wait(0.35)
 
+	_dismiss_hint()
 	var is_record := Storage.submit_score(event["score"])
+	# A continued run ends twice; it is still one run.
+	if not board.has_used_continue:
+		Storage.record_game_played()
 	run_finished.emit(event["score"])
 
 	var overlay: Control = load("res://scenes/game_over_overlay.tscn").instantiate()
 	_overlays.add_child(overlay)
-	overlay.setup(event["score"], Storage.high_score, is_record)
-	overlay.replay_pressed.connect(_on_replay)
-	overlay.menu_pressed.connect(func() -> void: exit_to_menu.emit())
+	overlay.setup(event["score"], Storage.high_score, is_record,
+		Ads.available and board.can_continue())
+	overlay.replay_pressed.connect(_on_replay_pressed)
+	overlay.menu_pressed.connect(_on_menu_pressed)
+	overlay.continue_earned.connect(_on_continue)
+
+## Leaving the game-over panel is the one place an interstitial may appear.
+func _on_replay_pressed() -> void:
+	await Ads.maybe_show_interstitial(board.has_used_continue)
+	_on_replay()
+
+func _on_menu_pressed() -> void:
+	await Ads.maybe_show_interstitial(board.has_used_continue)
+	exit_to_menu.emit()
+
+## The rewarded second chance: the top of every column pops and play resumes
+## with a fresh time bar.
+func _on_continue() -> void:
+	var removed := board.continue_run()
+	if board.is_game_over:
+		return
+	for child in _overlays.get_children():
+		child.queue_free()
+	Juice.reset()
+	_pending_events.clear()
+	_queued_tap = -1
+	_holding = false
+	_bar_elapsed = 0.0
+	_time_bar.progress = 0.0
+	_time_bar.set_frozen(false)
+	_frozen_remaining = 0.0
+	_warned_columns.clear()
+	_combo.hide_now()
+
+	if _playing:
+		# Cannot happen in practice — the overlay only exists once the timeline
+		# has drained — but a rebuild is always correct.
+		_resync()
+	else:
+		_playing = true
+		_play_started = _now()
+		_last_score_delta = 0
+		_fx.ring(_combo.position, Color("#10B981"), 240.0, 0.6)
+		await _play_pop(removed, 1, -1)
+		_playing = false
+	_refresh_column_states()
+	_finished = false
+	_drain_queued_tap()
+
+# =============================================================================
+# First-run hint
+# =============================================================================
+
+## Three short lines, each replaced by the next once the player has done what it
+## says: move a box, make a match, see a row arrive. Never blocks input, and is
+## never shown again after the first run that completes it.
+func _show_first_run_hint() -> void:
+	_dismiss_hint()
+	if Storage.ftue_completed:
+		return
+	_hint_step = 0
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	var tone := Theming.current.panel
+	style.bg_color = Color(tone.r, tone.g, tone.b, 0.92)
+	style.set_corner_radius_all(16)
+	style.border_color = Theming.outline(0.16)
+	style.set_border_width_all(1)
+	style.content_margin_left = 18
+	style.content_margin_right = 18
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	panel.add_theme_stylebox_override("panel", style)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.z_index = 90
+	var label := UiKit.label(L.t("ftue_move"), 15, Theming.text(0.9), 0, false)
+	label.name = "Text"
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(_layout_size.x - 84.0, 0)
+	panel.add_child(label)
+	add_child(panel)
+	_hint = panel
+	_place_hint()
+	panel.resized.connect(_place_hint)
+	panel.modulate.a = 0.0
+	panel.create_tween().tween_property(panel, "modulate:a", 1.0, 0.4).set_delay(0.3)
+
+func _place_hint() -> void:
+	if _hint == null or not is_instance_valid(_hint):
+		return
+	var g := _geometry()
+	# The upper third of the columns: empty at the start of a run.
+	_hint.position = Vector2((_layout_size.x - _hint.size.x) * 0.5,
+		float(g["columns_top"]) + float(g["column_height"]) * 0.16)
+
+func _advance_hint(step: int) -> void:
+	if _hint == null or not is_instance_valid(_hint) or step <= _hint_step:
+		return
+	_hint_step = step
+	if step >= 3:
+		Storage.complete_ftue()
+		_dismiss_hint()
+		return
+	var label: Label = _hint.get_node("Text")
+	label.text = L.t("ftue_match") if step == 1 else L.t("ftue_bar")
+
+func _dismiss_hint() -> void:
+	if _hint == null or not is_instance_valid(_hint):
+		_hint = null
+		return
+	var old := _hint
+	_hint = null
+	var tween := old.create_tween()
+	tween.tween_property(old, "modulate:a", 0.0, 0.25)
+	tween.tween_callback(old.queue_free)
 
 func _refresh_column_states() -> void:
 	for c in _columns.size():
@@ -633,6 +757,9 @@ func _on_resume(overlay: Control) -> void:
 	overlay.queue_free()
 	get_tree().paused = false
 	_paused = false
+	# Tweens stop with the tree, so a timeline caught mid-flight by the pause
+	# has not been running: do not let the time spent paused count against it.
+	_play_started = _now()
 	if _needs_resync and not _playing:
 		_needs_resync = false
 		_resync()

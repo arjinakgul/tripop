@@ -79,7 +79,7 @@ func show_combo(count: int, bonus: int) -> void:
 	_glow_radius = 50.0
 
 	_style(_count_label, "x%d" % count, color)
-	_style(_caption_label, "COMBO", Color(color.r, color.g, color.b, 0.85))
+	_style(_caption_label, L.t("combo"), Color(color.r, color.g, color.b, 0.85))
 	_style(_bonus_label, "+%d" % bonus if bonus > 0 else "", Theming.text(0.8))
 	_layout()
 	_play(0.4)
@@ -88,7 +88,7 @@ func show_all_clear(bonus: int) -> void:
 	_glow_color = ALL_CLEAR_COLOR
 	_glow_radius = 62.0
 
-	_style(_count_label, "ALL CLEAR!", ALL_CLEAR_COLOR)
+	_style(_count_label, L.t("all_clear"), ALL_CLEAR_COLOR)
 	_count_label.add_theme_font_size_override("font_size", 34)
 	_style(_caption_label, "", ALL_CLEAR_COLOR)
 	_style(_bonus_label, "+%d" % bonus, Theming.text(0.8))
@@ -127,7 +127,7 @@ func _play(pop_duration: float) -> void:
 	modulate.a = 1.0
 	scale = Vector2(0.3, 0.3)
 	_count_label.add_theme_font_size_override("font_size",
-		34 if _count_label.text.begins_with("ALL") else 52)
+		34 if _count_label.text == L.t("all_clear") else 52)
 
 	_hide_tween = create_tween()
 	_hide_tween.tween_property(self, "scale", Vector2.ONE, pop_duration) \

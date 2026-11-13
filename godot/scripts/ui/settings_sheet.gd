@@ -45,10 +45,10 @@ func _build(animate: bool = true) -> void:
 	grabber.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(grabber)
 
-	column.add_child(UiKit.label("AYARLAR", 14, Theming.text(0.72), 4))
+	column.add_child(UiKit.label(L.t("settings"), 14, Theming.text(0.72), 4))
 	column.add_child(SettingsPanel.new())
 
-	var close := UiKit.button("KAPAT", Theming.surface(0.16), Theming.text(0.85))
+	var close := UiKit.button(L.t("close"), Theming.surface(0.16), Theming.text(0.85))
 	close.pressed.connect(_dismiss)
 	column.add_child(close)
 

@@ -13,6 +13,7 @@ const SUITES := [
 	"res://tests/test_specials.gd",
 	"res://tests/test_flow.gd",
 	"res://tests/test_theme.gd",
+	"res://tests/test_continue.gd",
 ]
 
 func _ready() -> void:

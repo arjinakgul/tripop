@@ -22,6 +22,15 @@ const MATCH_REQUIRED := 3
 const INITIAL_ROWS := 3
 const WARNING_THRESHOLD := 13
 
+## Second chance after a rewarded ad: this many boxes come off the top of every
+## column, once per run. Same number the Flutter build used.
+const CONTINUE_ROWS_CLEARED := 8
+
+## Interstitials: at most one every N finished runs, and never closer together
+## than this many seconds. A run that used the rewarded continue skips its turn.
+const INTERSTITIAL_EVERY_N_RUNS := 5
+const INTERSTITIAL_MIN_INTERVAL_SEC := 90
+
 ## Scoring
 const BASE_MATCH_SCORE := 100
 const EXTRA_BOX_BONUS := 50

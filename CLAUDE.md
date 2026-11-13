@@ -68,7 +68,7 @@ Detaylar ve App Store Connect adımları için `godot/README.md`.
 - Export: `./godot/export_ios.sh` -> `build/ios/tripop.xcodeproj` -> Xcode'ta Archive.
   Her yüklemeden önce `export_presets.cfg` içindeki `application/version` artırılmalı.
   Godot 4.7.2 + eşleşen export template'leri gerekli.
-- Testler: `GODOT=... ./godot/run_tests.sh` (62 test / 226K assertion, soak dahil)
+- Testler: `GODOT=... ./godot/run_tests.sh` (72 test / 226K assertion, soak dahil)
   ve `GODOT=... ./godot/run_visual_tests.sh` (gerçek sahneyi render edip ekran görüntüsü alır).
 - Renderer bilerek GL Compatibility — Mobile renderer A12 şartı koyup
   iPhone X/8/7'de kurulumu engelliyor.
@@ -89,8 +89,26 @@ Detaylar ve App Store Connect adımları için `godot/README.md`.
   onun hamlesinden doğan patlamalar artık comboya dahil.
 - Tasarım eklemeleri: kalınlaştırılmış time bar (6px -> 11px, alt safe area'nın üstünde),
   renk körü modu (kutulara daire/üçgen/kare/elmas sembolü, ayarlardan açılıyor).
+- Reklamlar: AdMob, `addons/admob` (poingstudios/godot-admob-plugin v5.1.0, SPM ile
+  Google Mobile Ads 13.9). Oyun yalnızca `Ads` autoload'u ile konuşur; SDK
+  `scripts/ads/admob_backend.gd` arkasında ve sadece telefonda yüklenir. Masaüstünde
+  ve testlerde backend yoktur: devam butonu görünmez, geçiş reklamı no-op.
+  - Ödüllü: oyun sonunda "reklam izle, devam et" — her sütunun üstünden 8 kutu
+    siler (`Board.continue_run`), koşu başına bir kez.
+  - Geçiş: her 5 oyunda bir, en az 90 sn arayla, ödüllü izlenen koşuda yok
+    (`Ads.should_show_interstitial`, `GameConfig.INTERSTITIAL_*`).
+  - Debug build her zaman Google test birimlerini kullanır; canlı birim kimlikleri
+    backend'in başında, uygulama kimliği `project.godot` -> `[admob]` altında.
+  - Flutter'daki promosyon kodu (reklamsız kilit açma) bilerek taşınmadı: App Store
+    3.1.1, IAP dışı kilit açma mekanizmalarını reddediyor.
+- Dil: `scripts/core/l.gd` — İngilizce varsayılan, cihaz Türkçe ise Türkçe.
+  Yeni metin eklerken iki dili de doldur; `test_continue.gd` eksik anahtarı yakalar.
+- İlk oyunda üç adımlı, girişi engellemeyen ipucu paneli (`Storage.ftue_completed`).
+- Simülatör: Godot'un simülatör kütüphanesi yalnızca x86_64, bu yüzden
+  `xcodebuild ... -sdk iphonesimulator ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO` gerekir ve
+  Rosetta altında oyun birkaç kat yavaş çalışır (açılış ~15 sn). Cihazda böyle değil.
 - Dikkat: yüksek skorlar sıfırlanıyor (NSUserDefaults -> user://tripop.cfg),
-  iOS minimum 12'den 14'e çıkıyor, indirme boyutu ~35-45 MB'a çıkıyor.
+  iOS minimum 12'den 15'e çıkıyor (AdMob eklentisi 15 istiyor), indirme boyutu ~35-45 MB'a çıkıyor.
 
 ## Notlar
 - Arka plan rengi: 0xFF0f0f23 (derin lacivert)

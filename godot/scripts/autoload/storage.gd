@@ -16,6 +16,10 @@ var haptics_enabled: bool = true
 var colorblind_shapes: bool = false
 var theme_id: String = GameTheme.DEFAULT_ID
 var ftue_completed: bool = false
+## Finished runs, ever. Paces the interstitials.
+var games_played: int = 0
+## Unix seconds of the last interstitial shown.
+var last_interstitial_at: int = 0
 var last_column_count: int = GameConfig.COLUMN_COUNT
 var last_color_count: int = GameConfig.COLOR_COUNT
 
@@ -35,6 +39,8 @@ func load_all() -> void:
 		return
 	high_score = _config.get_value("progress", "high_score", 0)
 	ftue_completed = _config.get_value("progress", "ftue_completed", false)
+	games_played = _config.get_value("progress", "games_played", 0)
+	last_interstitial_at = _config.get_value("ads", "last_interstitial_at", 0)
 	sound_enabled = _config.get_value("settings", "sound_enabled", true)
 	haptics_enabled = _config.get_value("settings", "haptics_enabled", true)
 	colorblind_shapes = _config.get_value("settings", "colorblind_shapes", false)
@@ -45,6 +51,8 @@ func load_all() -> void:
 func save_now() -> void:
 	_config.set_value("progress", "high_score", high_score)
 	_config.set_value("progress", "ftue_completed", ftue_completed)
+	_config.set_value("progress", "games_played", games_played)
+	_config.set_value("ads", "last_interstitial_at", last_interstitial_at)
 	_config.set_value("settings", "sound_enabled", sound_enabled)
 	_config.set_value("settings", "haptics_enabled", haptics_enabled)
 	_config.set_value("settings", "colorblind_shapes", colorblind_shapes)
@@ -74,6 +82,20 @@ func submit_score(score: int) -> bool:
 		save_now()
 		return true
 	return false
+
+func record_game_played() -> void:
+	games_played += 1
+	save_soon()
+
+func record_interstitial_shown(unix_seconds: int) -> void:
+	last_interstitial_at = unix_seconds
+	save_soon()
+
+func complete_ftue() -> void:
+	if ftue_completed:
+		return
+	ftue_completed = true
+	save_soon()
 
 func set_sound_enabled(value: bool) -> void:
 	sound_enabled = value

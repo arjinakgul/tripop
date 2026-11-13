@@ -18,7 +18,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	_score_caption = _make(9, Theming.text(0.45), HORIZONTAL_ALIGNMENT_LEFT, 3)
-	_score_caption.text = "SKOR"
+	_score_caption.text = L.t("score")
 
 	_score_label = _make(28, Theming.text(1.0), HORIZONTAL_ALIGNMENT_LEFT)
 	_score_label.add_theme_constant_override("outline_size", 6)
@@ -28,7 +28,7 @@ func _ready() -> void:
 		Color(1, 1, 1, 0.65) if Theming.current.is_light else Color(0, 0, 0, 0.45))
 
 	_best_caption = _make(9, Theming.text(0.35), HORIZONTAL_ALIGNMENT_RIGHT, 2)
-	_best_caption.text = "EN İYİ"
+	_best_caption.text = L.t("best")
 
 	_best_label = _make(14, Theming.text(0.55), HORIZONTAL_ALIGNMENT_RIGHT)
 

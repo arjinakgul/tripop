@@ -54,7 +54,7 @@ func _ready() -> void:
 	column.add_child(_flex(2))
 	column.add_child(_logo())
 	column.add_child(_gap(10))
-	column.add_child(UiKit.label("MATCH • POP • SURVIVE", 13, Theming.text(0.35), 4))
+	column.add_child(UiKit.label(L.t("tagline"), 13, Theming.text(0.35), 4))
 	column.add_child(_flex(2))
 
 	# A row of real game boxes — a live preview of the colour count chosen below.
@@ -62,15 +62,15 @@ func _ready() -> void:
 	column.add_child(_showcase)
 	column.add_child(_flex(1))
 
-	column.add_child(_picker("SÜTUN", _columns_choice, func(v: int) -> void:
+	column.add_child(_picker(L.t("columns"), _columns_choice, func(v: int) -> void:
 		_columns_choice = v))
 	column.add_child(_gap(12))
-	column.add_child(_picker("RENK", _colors_choice, func(v: int) -> void:
+	column.add_child(_picker(L.t("colors"), _colors_choice, func(v: int) -> void:
 		_colors_choice = v
 		_rebuild_showcase()))
 	column.add_child(_flex(1))
 
-	var play := UiKit.button("OYNA", UiKit.accent())
+	var play := UiKit.button(L.t("play"), UiKit.accent())
 	play.custom_minimum_size = Vector2(240, 68)
 	play.add_theme_font_size_override("font_size", 24)
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -84,7 +84,7 @@ func _ready() -> void:
 	if Storage.high_score > 0:
 		column.add_child(_best_badge(Storage.high_score))
 	else:
-		column.add_child(UiKit.label("Üç aynı rengi üst üste getir", 14,
+		column.add_child(UiKit.label(L.t("menu_hint"), 14,
 			Theming.text(0.32), 0, false))
 	column.add_child(_flex(1))
 
@@ -192,7 +192,7 @@ func _picker(title: String, selected: int, on_change: Callable) -> Control:
 
 	var label := UiKit.label(title, 11, Theming.text(0.45), 3)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label.custom_minimum_size = Vector2(56, 0)
+	label.custom_minimum_size = Vector2(78, 0)
 	row.add_child(label)
 
 	var group := PanelContainer.new()

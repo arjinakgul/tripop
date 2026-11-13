@@ -10,10 +10,29 @@ extends Node
 var _out_dir := "/tmp/tripop-shots"
 var _failures: Array[String] = []
 
+## Stands in for the ad SDK so the rewarded and interstitial flows can be driven.
+class _FakeAds extends RefCounted:
+	signal rewarded_ready_changed()
+	var rewarded_shown := 0
+	var interstitials_shown := 0
+	func start() -> void: pass
+	func is_rewarded_ready() -> bool: return true
+	func show_rewarded() -> bool:
+		rewarded_shown += 1
+		return true
+	func is_interstitial_ready() -> bool: return true
+	func show_interstitial() -> void:
+		interstitials_shown += 1
+	func has_privacy_options() -> bool: return false
+	func show_privacy_options() -> void: pass
+
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			_out_dir = arg.substr(6)
+		# --lang=en / --lang=tr renders the run in that language.
+		if arg.begins_with("--lang="):
+			L.lang = L.resolve(arg.substr(7))
 	DirAccess.make_dir_recursive_absolute(_out_dir)
 	_run()
 
@@ -24,6 +43,11 @@ func _run() -> void:
 	Theming.set_theme(GameTheme.DEFAULT_ID)
 	Storage.set_colorblind_shapes(false)
 	Storage.remember_mode(GameConfig.COLUMN_COUNT, GameConfig.COLOR_COUNT)
+	# This run rewrites progress the pacing depends on; put it back afterwards.
+	var saved_games: int = Storage.games_played
+	var saved_last_ad: int = Storage.last_interstitial_at
+	var saved_ftue: bool = Storage.ftue_completed
+	Storage.ftue_completed = false
 
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(main)
@@ -85,13 +109,16 @@ func _run() -> void:
 			fours[1].emit_signal("pressed")
 			await _settle(10)
 
-	if not _press_button_with_text(main, "OYNA"):
-		_failures.append("could not find the OYNA button on the menu")
+	if not _press_button_with_text(main, L.t("play")):
+		_failures.append("could not find the play button on the menu")
 	await _settle(26)
 	if Storage.last_column_count != 4 or Storage.last_color_count != 4:
 		_failures.append("playing did not persist the chosen mode (got %dx%d)"
 			% [Storage.last_column_count, Storage.last_color_count])
 	await _shoot("02-game-start")
+	# The first-run hint fades in a moment after the board appears.
+	await get_tree().create_timer(0.9).timeout
+	await _shoot("02b-first-run-hint")
 
 	# Play a while: tap columns to select and move boxes around.
 	var game := _find_game(main)
@@ -110,12 +137,14 @@ func _run() -> void:
 		if game.board.selected_column != -1:
 			_failures.append("tapping the selected column again did not deselect it")
 
-		var boxes_before: int = _total_boxes(game)
+		var layout_before: String = game.board.to_debug_string()
 		for i in 26:
 			_tap_column(game, i % game.column_count)
 			await _settle(6)
 			_check_view_matches_board(game, "after tap %d" % i)
-		if _total_boxes(game) == boxes_before and game.board.score == 0:
+		# Compare the layout, not the box count: moves alone never change the
+		# count, and on a fast display no row lands inside this window.
+		if game.board.to_debug_string() == layout_before and game.board.score == 0:
 			_failures.append("26 taps changed nothing on the board")
 		await _shoot("03-game-played")
 
@@ -177,18 +206,50 @@ func _run() -> void:
 		# Drive to game over and capture the overlay. Pushing a row while the
 		# previous timeline is still playing queues it, so after the board is
 		# over there is still a backlog to drain before the overlay appears.
-		var guard := 0
-		while not game.board.is_game_over and guard < 40:
-			guard += 1
-			game._run_timeline(game.board.add_row())
-			await _settle(3)
-		if not game.board.is_game_over:
-			_failures.append("could not drive the board to game over")
-		if not await _wait_until(func() -> bool:
-				return _find_overlay(game, "replay_pressed") != null, 700):
-			_failures.append("the game-over overlay never appeared")
-		await _settle(24)
+		var fake := _FakeAds.new()
+		Ads.set_backend(fake)
+		await _drive_to_game_over(game)
 		await _shoot("07-game-over")
+
+		# The rewarded second chance: offered once, clears the top of the board,
+		# and hands back a run that plays.
+		var first := _find_overlay(game, "replay_pressed")
+		if first == null or first._continue == null:
+			_failures.append("game over did not offer the rewarded continue")
+		else:
+			var score_before: int = game.board.score
+			var tallest_before := 0
+			for c in game.board.columns:
+				tallest_before = maxi(tallest_before, c.size())
+			first._on_continue_pressed()
+			await _wait_until(func() -> bool: return not game._finished, 300)
+			await _settle(30)
+			if fake.rewarded_shown != 1:
+				_failures.append("continue showed %d rewarded ads, expected 1" % fake.rewarded_shown)
+			if game.board.is_game_over or game._finished:
+				_failures.append("continue did not put the run back in play")
+			if game.board.score != score_before:
+				_failures.append("continue changed the score")
+			if game._overlays.get_child_count() > 0:
+				_failures.append("continue left the game-over panel on screen")
+			var tallest_after := 0
+			for c in game.board.columns:
+				tallest_after = maxi(tallest_after, c.size())
+			if tallest_after > tallest_before - GameConfig.CONTINUE_ROWS_CLEARED:
+				_failures.append("continue did not clear the top of the board (%d -> %d)"
+					% [tallest_before, tallest_after])
+			_check_view_matches_board(game, "after continue")
+			await _shoot("07b-continued")
+
+			Storage.games_played = GameConfig.INTERSTITIAL_EVERY_N_RUNS
+			Storage.last_interstitial_at = 0
+			await _drive_to_game_over(game)
+			var second := _find_overlay(game, "replay_pressed")
+			if second != null and second._continue != null:
+				_failures.append("a second game over offered the continue again")
+			if Storage.games_played != GameConfig.INTERSTITIAL_EVERY_N_RUNS:
+				_failures.append("a continued run was counted as two runs")
+			await _shoot("07c-game-over-after-continue")
 
 		# Replay must return a clean, playable board rather than a half-torn-down
 		# one. This is the path a player hits every single run.
@@ -214,6 +275,30 @@ func _run() -> void:
 			if game.board.selected_column != 0:
 				_failures.append("the board stopped responding to taps after replay")
 			await _shoot("08-after-replay")
+			if fake.interstitials_shown != 0:
+				_failures.append("an interstitial followed a run that watched a rewarded ad")
+
+			# And the paced interstitial: due on this run, shown once on replay.
+			Storage.games_played = GameConfig.INTERSTITIAL_EVERY_N_RUNS - 1
+			Storage.last_interstitial_at = 0
+			await _drive_to_game_over(game)
+			var third := _find_overlay(game, "replay_pressed")
+			if third != null:
+				third.emit_signal("replay_pressed")
+				await _settle(30)
+				if fake.interstitials_shown != 1:
+					_failures.append("the due interstitial was shown %d times, expected 1"
+						% fake.interstitials_shown)
+				if game.board.is_game_over or game._overlays.get_child_count() > 0:
+					_failures.append("replay after an interstitial did not start a clean run")
+				_check_view_matches_board(game, "after interstitial replay")
+
+		Ads.set_backend(null)
+
+	Storage.games_played = saved_games
+	Storage.last_interstitial_at = saved_last_ad
+	Storage.ftue_completed = saved_ftue
+	Storage.save_now()
 
 	if _failures.is_empty():
 		print("SCREENSHOTS OK -> %s" % _out_dir)
@@ -222,6 +307,22 @@ func _run() -> void:
 		for f in _failures:
 			print("SCREENSHOT FAILURE: %s" % f)
 		get_tree().quit(1)
+
+## Pushes rows until the run ends, then waits for the game-over panel. Pushing a
+## row while the previous timeline is still playing queues it, so once the board
+## is over there is still a backlog to drain before the overlay appears.
+func _drive_to_game_over(game: Node) -> void:
+	var guard := 0
+	while not game.board.is_game_over and guard < 60:
+		guard += 1
+		game._run_timeline(game.board.add_row())
+		await _settle(3)
+	if not game.board.is_game_over:
+		_failures.append("could not drive the board to game over")
+	if not await _wait_until(func() -> bool:
+			return _find_overlay(game, "replay_pressed") != null, 900):
+		_failures.append("the game-over overlay never appeared")
+	await _settle(24)
 
 ## Feeds one event straight into the view, for states a short run rarely reaches.
 func _apply_and_shoot(game: Node, event: Dictionary, name: String) -> void:

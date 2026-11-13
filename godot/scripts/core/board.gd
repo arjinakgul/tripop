@@ -39,6 +39,8 @@ var total_rows_added := 0
 var selected_column: int = -1
 var chain_count := 0
 var is_game_over := false
+## The rewarded second chance is spent once per run.
+var has_used_continue := false
 
 var _consecutive_match_streak := 0
 var _is_player_move := false
@@ -105,8 +107,39 @@ func start() -> void:
 	_is_player_move = false
 	_pending_row_add = false
 	is_game_over = false
+	has_used_continue = false
 	for _i in GameConfig.INITIAL_ROWS:
 		_deal_row_without_matches()
+
+func can_continue() -> bool:
+	return is_game_over and not has_used_continue
+
+## Second chance: takes the top CONTINUE_ROWS_CLEARED boxes off every column and
+## puts the run back in play with its score intact. Returns the removed cells
+## (pre-removal indices, like a pop event) so the view can animate them away, or
+## an empty list if the run cannot be continued.
+##
+## What is left of each column is a prefix of a settled column, so it cannot
+## contain a match — no cascade to resolve.
+func continue_run() -> Array:
+	var removed: Array = []
+	if not can_continue():
+		return removed
+	has_used_continue = true
+	for c in column_count:
+		var keep: int = maxi(columns[c].size() - GameConfig.CONTINUE_ROWS_CLEARED, 0)
+		for r in range(keep, columns[c].size()):
+			var box: BoxData = columns[c][r]
+			removed.append({"col": c, "row": r, "uid": box.uid,
+				"color": box.color_id, "special": box.special})
+		columns[c].resize(keep)
+	selected_column = -1
+	chain_count = 0
+	_consecutive_match_streak = 0
+	_is_player_move = false
+	_pending_row_add = false
+	is_game_over = false
+	return removed
 
 func _deal_row_without_matches() -> void:
 	# Pick colors for the whole row first, judging each against the board as it
