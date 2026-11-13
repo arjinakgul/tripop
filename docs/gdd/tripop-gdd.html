@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Tripop — Game Design Document</title>
+<meta name="description" content="Tripop — Flutter + Flame ile geliştirilmiş casual color-matching puzzle oyununun detaylı tasarım dokümanı." />
+<style>
+  :root {
+    --bg: #0f0f23;
+    --bg-2: #16162e;
+    --panel: rgba(255, 255, 255, 0.04);
+    --panel-border: rgba(255, 255, 255, 0.08);
+    --ink: #e8e9f3;
+    --ink-dim: #a4a6c0;
+    --ink-faint: #6c6f93;
+    --blue: #3B82F6;
+    --red: #EF4444;
+    --yellow: #F59E0B;
+    --green: #22C55E;
+    --purple: #8B5CF6;
+    --radius: 18px;
+    --max: 1080px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, system-ui, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 12% -5%, rgba(139, 92, 246, 0.18), transparent 55%),
+      radial-gradient(1000px 600px at 100% 0%, rgba(59, 130, 246, 0.16), transparent 50%),
+      radial-gradient(900px 700px at 80% 110%, rgba(34, 197, 94, 0.10), transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- Hero ---------- */
+  header.hero {
+    padding: 96px 0 56px;
+    text-align: center;
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--ink-dim);
+    border: 1px solid var(--panel-border);
+    background: var(--panel);
+    padding: 7px 14px; border-radius: 999px;
+    margin-bottom: 26px;
+  }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); }
+
+  .logo-row { display: flex; gap: 10px; justify-content: center; margin-bottom: 22px; }
+  .chip {
+    width: 46px; height: 22px; border-radius: 7px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.35);
+  }
+  .chip.blue   { background: linear-gradient(160deg, #60a5fa, var(--blue)); }
+  .chip.red    { background: linear-gradient(160deg, #f87171, var(--red)); }
+  .chip.yellow { background: linear-gradient(160deg, #fbbf24, var(--yellow)); }
+  .chip.green  { background: linear-gradient(160deg, #4ade80, var(--green)); }
+  .chip.purple { background: linear-gradient(160deg, #a78bfa, var(--purple)); }
+
+  h1.title {
+    font-size: clamp(48px, 9vw, 92px);
+    line-height: 0.95; margin: 0 0 18px; letter-spacing: -0.03em; font-weight: 800;
+    background: linear-gradient(120deg, #fff 20%, #b9bce6 55%, var(--purple) 120%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .tagline { font-size: clamp(17px, 2.4vw, 22px); color: var(--ink-dim); max-width: 620px; margin: 0 auto 36px; }
+
+  .meta-strip {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+    margin-top: 8px;
+  }
+  .meta-strip .m {
+    border: 1px solid var(--panel-border); background: var(--panel);
+    border-radius: 12px; padding: 10px 16px; font-size: 13px; color: var(--ink-dim);
+  }
+  .meta-strip .m b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- Section ---------- */
+  section { padding: 40px 0; border-top: 1px solid var(--panel-border); }
+  .sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 28px; }
+  .sec-num { font-size: 13px; color: var(--ink-faint); font-variant-numeric: tabular-nums; letter-spacing: 0.1em; }
+  h2 { font-size: clamp(24px, 4vw, 34px); margin: 0; letter-spacing: -0.02em; font-weight: 700; }
+  h3 { font-size: 18px; margin: 0 0 10px; font-weight: 650; color: var(--ink); }
+  p { color: var(--ink-dim); margin: 0 0 14px; }
+  .lead { font-size: 18px; color: var(--ink); }
+
+  .grid { display: grid; gap: 16px; }
+  .grid.c2 { grid-template-columns: repeat(2, 1fr); }
+  .grid.c3 { grid-template-columns: repeat(3, 1fr); }
+  .grid.c4 { grid-template-columns: repeat(4, 1fr); }
+
+  .card {
+    border: 1px solid var(--panel-border); background: var(--panel);
+    border-radius: var(--radius); padding: 22px;
+    backdrop-filter: blur(8px);
+  }
+  .card .icon { font-size: 22px; margin-bottom: 10px; display: block; }
+  .card p { font-size: 14.5px; margin: 0; }
+
+  /* loop steps */
+  .loop { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .loop .step { text-align: center; position: relative; }
+  .loop .step .n {
+    width: 42px; height: 42px; border-radius: 50%; margin: 0 auto 12px;
+    display: grid; place-items: center; font-weight: 700; color: var(--bg);
+    background: linear-gradient(150deg, #fff, #c7c9ef);
+  }
+  .loop .step h4 { margin: 0 0 4px; font-size: 15px; }
+  .loop .step p { font-size: 13px; margin: 0; }
+  .loop .step:not(:last-child)::after {
+    content: "→"; position: absolute; right: -10px; top: 8px; color: var(--ink-faint);
+  }
+
+  /* tables */
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { text-align: left; padding: 13px 14px; border-bottom: 1px solid var(--panel-border); }
+  th { color: var(--ink-faint); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
+  td { color: var(--ink-dim); }
+  td b, td .val { color: var(--ink); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .pill.blue { background: rgba(59,130,246,0.15); color: #93c5fd; }
+  .pill.red { background: rgba(239,68,68,0.15); color: #fca5a5; }
+  .pill.yellow { background: rgba(245,158,11,0.15); color: #fcd34d; }
+  .pill.green { background: rgba(34,197,94,0.15); color: #86efac; }
+  .pill.purple { background: rgba(139,92,246,0.15); color: #c4b5fd; }
+  .pill.muted { background: rgba(255,255,255,0.06); color: var(--ink-dim); }
+
+  .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 8px; }
+
+  /* special box cards */
+  .special { border-left: 3px solid var(--panel-border); }
+  .special.col { border-left-color: var(--red); }
+  .special.row { border-left-color: var(--blue); }
+  .special.freeze { border-left-color: #38bdf8; }
+  .special.remover { border-left-color: var(--green); }
+  .special.adder { border-left-color: var(--purple); }
+  .special .wt { float: right; font-size: 13px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .special h3 { margin-bottom: 6px; }
+
+  .kpi { text-align: center; }
+  .kpi .big { font-size: 30px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; }
+  .kpi .lbl { font-size: 13px; color: var(--ink-faint); margin-top: 2px; }
+
+  ul.clean { list-style: none; padding: 0; margin: 0; }
+  ul.clean li { padding: 8px 0 8px 26px; position: relative; color: var(--ink-dim); border-bottom: 1px solid var(--panel-border); font-size: 14.5px; }
+  ul.clean li:last-child { border-bottom: none; }
+  ul.clean li::before { content: "▹"; position: absolute; left: 4px; color: var(--purple); }
+
+  .timeline { position: relative; padding-left: 24px; }
+  .timeline::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--panel-border); }
+  .tl-item { position: relative; padding: 0 0 22px 8px; }
+  .tl-item::before { content: ""; position: absolute; left: -23px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg-2); border: 2px solid var(--purple); }
+  .tl-item.done::before { background: var(--green); border-color: var(--green); }
+  .tl-item .ver { font-size: 12px; color: var(--ink-faint); letter-spacing: 0.08em; text-transform: uppercase; }
+  .tl-item h4 { margin: 2px 0 4px; font-size: 16px; }
+
+  code, .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 0.9em; color: #c4b5fd; background: rgba(139,92,246,0.10); padding: 2px 7px; border-radius: 6px; }
+
+  footer { padding: 50px 0 70px; text-align: center; color: var(--ink-faint); font-size: 13px; border-top: 1px solid var(--panel-border); }
+
+  @media (max-width: 760px) {
+    .grid.c2, .grid.c3, .grid.c4 { grid-template-columns: 1fr; }
+    .loop { grid-template-columns: 1fr 1fr; }
+    .loop .step::after { display: none; }
+    header.hero { padding: 64px 0 40px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="badge"><span class="dot"></span> Game Design Document · v1.0</span>
+    <div class="logo-row">
+      <span class="chip blue"></span><span class="chip red"></span><span class="chip yellow"></span><span class="chip green"></span><span class="chip purple"></span>
+    </div>
+    <h1 class="title">Tripop</h1>
+    <p class="tagline">Üç sütun, beş renk, tek parmak. Eşleştir, patlat, zinciri yakala — saat hep aleyhine işliyor.</p>
+    <div class="meta-strip">
+      <div class="m"><b>Tür</b> · Casual Puzzle</div>
+      <div class="m"><b>Mod</b> · Endless / Survival</div>
+      <div class="m"><b>Platform</b> · iOS · Android</div>
+      <div class="m"><b>Engine</b> · Flutter + Flame</div>
+      <div class="m"><b>Oturum</b> · 1–3 dk</div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- 1. High Concept -->
+  <section id="concept">
+    <div class="sec-head"><span class="sec-num">01</span><h2>Yüksek Konsept</h2></div>
+    <p class="lead">Tripop, tek elle oynanan bir renk-eşleştirme survival oyunudur. Üç sütundaki kutuların en üstündekini komşu sütuna taşırsın; aynı renkten 3+ kutu dikey hizalanınca patlar. Altta sürekli yeni satırlar belirir — sütunlardan biri tavana dayandığı an oyun biter.</p>
+    <div class="grid c3">
+      <div class="card"><span class="icon">🎯</span><h3>Tek mekanik, derin tavan</h3><p>Kurallar 5 saniyede öğrenilir; zincirleme, combo ve özel kutular ustalık tavanını yükseltir.</p></div>
+      <div class="card"><span class="icon">⏱️</span><h3>Sürekli baskı</h3><p>Dolan time bar her döngüde yeni bir satır iter. Oyun yavaşlamaz — oyuncu yavaşlarsa kaybeder.</p></div>
+      <div class="card"><span class="icon">👍</span><h3>Tek parmak, dikey</h3><p>Tüm girdi sütuna dokunmaktan ibaret. Toplu taşımada, sırada, tek elle oynanır.</p></div>
+    </div>
+  </section>
+
+  <!-- 2. Core Loop -->
+  <section id="loop">
+    <div class="sec-head"><span class="sec-num">02</span><h2>Çekirdek Oyun Döngüsü</h2></div>
+    <div class="loop">
+      <div class="step"><div class="n">1</div><h4>Seç</h4><p>Bir sütunun üst kutusuna dokun</p></div>
+      <div class="step"><div class="n">2</div><h4>Taşı</h4><p>Komşu sütuna bırak</p></div>
+      <div class="step"><div class="n">3</div><h4>Eşleş</h4><p>3+ aynı renk dikey patlar</p></div>
+      <div class="step"><div class="n">4</div><h4>Zincir</h4><p>Yerçekimi yeni eşleşmeler doğurur</p></div>
+      <div class="step"><div class="n">5</div><h4>Hayatta kal</h4><p>Yeni satır gelmeden boşalt</p></div>
+    </div>
+    <p style="margin-top:26px">Döngü saniyeler içinde dönüyor: her hamle anında geri bildirim (ses + parçacık + skor bump) veriyor, ardından gravity tekrar değerlendirme yapıp olası zincirleri tetikliyor. Oyuncunun beyni "bir sonraki hamleyi" planlarken time bar sessizce doluyor.</p>
+  </section>
+
+  <!-- 3. Mechanics -->
+  <section id="mechanics">
+    <div class="sec-head"><span class="sec-num">03</span><h2>Mekanikler</h2></div>
+    <div class="grid c2">
+      <div class="card"><h3>🔼 Seç &amp; Taşı</h3><p>Yalnızca sütunun en üstündeki kutu hareket eder. Aynı sütuna ikinci dokunuş seçimi iptal eder; dolu sütuna taşıma denemesi sütunu sallar (shake feedback). Üç ayrı ses: <i>tap</i>, <i>deselect</i>, <i>drop</i>.</p></div>
+      <div class="card"><h3>🧱 Eşleşme</h3><p>Bir sütunda dikey olarak <b>3+ aynı renk</b> ardışık gelince patlar. Çok sütunlu eşleşmeler tek karede toplanıp birlikte çözülür.</p></div>
+      <div class="card"><h3>⬇️ Yerçekimi &amp; Zincir</h3><p>Patlamadan sonra üstteki kutular düşer ve yeni hizalanmalar oluşabilir. Her ardışık otomatik eşleşme <b>chainCount</b>'u artırır ve skoru katlar.</p></div>
+      <div class="card"><h3>⏱️ Time Bar</h3><p>Ekran altındaki bar dolunca yeni bir satır en alttan iter, her şey yukarı kayar. Süre, eklenen toplam satır sayısına göre kısalır (zorluk eğrisi).</p></div>
+      <div class="card"><h3>⚡ Basılı Tut → Hızlandır</h3><p>Herhangi bir sütuna basılı tutmak time bar'ı <b>4×</b> hızlandırır. Risk-ödül: skoru hızlı pompalamak için kasıtlı baskı.</p></div>
+      <div class="card"><h3>⌫ Input Queue</h3><p>Animasyon oynarken yapılan dokunuş kuyruğa alınıp animasyon biter bitmez işlenir — hızlı oynanışta hiçbir girdi kaybolmaz.</p></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>🏁 Oyun Sonu</h3>
+      <p>Herhangi bir sütun <span class="mono">maxColumnHeight = 16</span> kutuyu aştığında oyun biter. <span class="mono">warningThreshold = 13</span> kutudan itibaren sütun kırmızı pulse uyarısı verir. Başlangıçta <span class="mono">3</span> satır dizilidir.</p>
+    </div>
+  </section>
+
+  <!-- 4. Special boxes -->
+  <section id="specials">
+    <div class="sec-head"><span class="sec-num">04</span><h2>Özel Kutular</h2></div>
+    <p>Toplam <b>3 satır</b> eklendikten sonra, her yeni kutunun <b>%12</b> ihtimalle özel olma şansı vardır. Tip, ağırlıklı tabloya göre seçilir. Özel kutu bir eşleşmenin parçası olarak patladığında efekti tetiklenir — ve bir özel kutu başka bir özel kutuyu patlatırsa <b>zincirleme</b> devam eder.</p>
+    <div class="grid c2" style="margin-top:8px">
+      <div class="card special col"><span class="wt">ağırlık 0.25</span><h3>💥 Column Bomb</h3><p>Bulunduğu <b>tüm sütunu</b> temizler. Tek başına bir kuleyi yere indirir.</p></div>
+      <div class="card special row"><span class="wt">ağırlık 0.25</span><h3>➖ Row Bomb</h3><p>Bulunduğu <b>satırı</b> üç sütun boyunca siler.</p></div>
+      <div class="card special freeze"><span class="wt">ağırlık 0.25</span><h3>❄️ Time Freezer</h3><p>Time bar'ı <b>3 saniye</b> dondurur — yeni satır gelmez, nefes alma anı.</p></div>
+      <div class="card special remover"><span class="wt">ağırlık 0.20</span><h3>🧹 Row Remover</h3><p>Diğer sütunların <b>en alt</b> kutusunu çeker; tüm kule bir kademe iner.</p></div>
+      <div class="card special adder"><span class="wt">ağırlık 0.05</span><h3>➕ Row Adder</h3><p>Nadir "tuzak": ekstra bir satır <b>ekler</b>. Skor vermez, baskıyı artırır.</p></div>
+    </div>
+    <p style="margin-top:16px; font-size:13.5px; color:var(--ink-faint)">Row Adder dışındaki her özel efekt <b>+200</b> puan kazandırır. Ağırlıklar <code>specialWeights</code>, şans <code>specialSpawnChance = 0.12</code>, eşik <code>specialMinRowsAdded = 3</code> sabitlerinden okunur.</p>
+  </section>
+
+  <!-- 5. Scoring -->
+  <section id="scoring">
+    <div class="sec-head"><span class="sec-num">05</span><h2>Puanlama Sistemi</h2></div>
+    <table>
+      <thead><tr><th>Olay</th><th>Değer</th><th>Not</th></tr></thead>
+      <tbody>
+        <tr><td>Temel eşleşme (3 kutu)</td><td class="num"><b>100</b></td><td>Her eşleşme grubu için baz puan</td></tr>
+        <tr><td>Ekstra kutu (4+)</td><td class="num"><b>+50</b> / kutu</td><td>3'ün üstündeki her kutu bonus</td></tr>
+        <tr><td>Zincir çarpanı</td><td class="num"><b>× chain</b></td><td>Ardışık otomatik eşleşmeler skoru katlar</td></tr>
+        <tr><td>Ardışık hamle combo</td><td class="num"><b>+100 × (streak−1)</b></td><td>Üst üste eşleşme üreten hamlelerde, 2. hamleden itibaren</td></tr>
+        <tr><td>Özel efekt</td><td class="num"><b>+200</b></td><td>Row Adder hariç her tetiklenen özel kutu</td></tr>
+        <tr><td>All Clear bonusu</td><td class="num"><b>+1000</b></td><td>Tahta tamamen boşaldığında</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:18px">İki ayrı "combo" katmanı var: (1) <b>chainCount</b> — tek hamleden doğan ardışık yerçekimi eşleşmeleri, çarpan olarak uygulanır; (2) <b>consecutive streak</b> — birbirini izleyen <i>hamlelerin</i> her birinin eşleşme üretmesi, ekstra bonus ve combo göstergesini tetikler. İkisi birlikte ustalık için tavan açıyor: planlı oyuncu hem büyük zincir hem uzun streak kovalıyor.</p>
+  </section>
+
+  <!-- 6. Difficulty -->
+  <section id="difficulty">
+    <div class="sec-head"><span class="sec-num">06</span><h2>Zorluk Eğrisi</h2></div>
+    <p>Oyun ilerledikçe "yeni satır" daha sık gelir. Time bar süresi, oyun boyunca eklenen toplam satır sayısına göre kademeli kısalır:</p>
+    <table>
+      <thead><tr><th>Eklenen satır ≥</th><th>Time bar süresi</th><th>His</th></tr></thead>
+      <tbody>
+        <tr><td class="num">0</td><td class="num"><b>3.0 sn</b></td><td>Isınma, plan kurma</td></tr>
+        <tr><td class="num">5</td><td class="num"><b>2.6 sn</b></td><td>Tempo yükseliyor</td></tr>
+        <tr><td class="num">12</td><td class="num"><b>2.2 sn</b></td><td>Sürekli karar baskısı</td></tr>
+        <tr><td class="num">20</td><td class="num"><b>1.8 sn</b></td><td>Refleks bölgesi</td></tr>
+        <tr><td class="num">30</td><td class="num"><b>1.5 sn</b></td><td>Taban (minimum süre)</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:16px">Eğri kasıtlı olarak yumuşak başlayıp sertleşiyor: yeni oyuncu ilk dakikada rahat öğreniyor, deneyimli oyuncu 1.5 saniyelik tavanda hayatta kalma savaşı veriyor. Basılı-tut hızlandırma, oyuncuya zorluğu <i>isteyerek</i> öne çekme seçeneği sunarak skor avcılarına ayrı bir kulvar açıyor.</p>
+  </section>
+
+  <!-- 7. Colors -->
+  <section id="colors">
+    <div class="sec-head"><span class="sec-num">07</span><h2>Renk &amp; Sembol Sistemi</h2></div>
+    <p>Beş renk paleti mevcut; standart oyun <b>3 renk</b> ile başlar (zorluk için renk sayısı ayarlanabilir). Her renge ileride renk körü desteği için ayrı bir sembol eşlenmiştir.</p>
+    <table>
+      <thead><tr><th>Renk</th><th>Hex</th><th>Sembol</th></tr></thead>
+      <tbody>
+        <tr><td><span class="swatch" style="background:#3B82F6"></span>Blue</td><td class="mono">#3B82F6</td><td>● circle</td></tr>
+        <tr><td><span class="swatch" style="background:#EF4444"></span>Red</td><td class="mono">#EF4444</td><td>▲ triangle</td></tr>
+        <tr><td><span class="swatch" style="background:#F59E0B"></span>Yellow</td><td class="mono">#F59E0B</td><td>■ square</td></tr>
+        <tr><td><span class="swatch" style="background:#22C55E"></span>Green</td><td class="mono">#22C55E</td><td>◆ diamond</td></tr>
+        <tr><td><span class="swatch" style="background:#8B5CF6"></span>Purple</td><td class="mono">#8B5CF6</td><td>★ star</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 8. Juice / Feel -->
+  <section id="juice">
+    <div class="sec-head"><span class="sec-num">08</span><h2>Görsel Dil &amp; Juice</h2></div>
+    <div class="grid c2">
+      <div class="card"><h3>🎨 Görsel</h3>
+        <ul class="clean">
+          <li>Derin lacivert arka plan <span class="mono">#0f0f23</span> + gradient orb'lar</li>
+          <li>Gradient kutular: glow, glass-shine ve drop shadow</li>
+          <li>Glassmorphism sütunlar, blur overlay'ler</li>
+          <li>Patlamada renge özel parçacık efektleri</li>
+          <li>Skor sayaç animasyonu + bump, combo elastic bounce</li>
+        </ul>
+      </div>
+      <div class="card"><h3>🔊 Ses</h3>
+        <ul class="clean">
+          <li>ElevenLabs SFX v2 ile üretilmiş minimal/soft set</li>
+          <li>Ayrı sesler: tap · deselect · drop</li>
+          <li>Match, special ve combo için farklı patlama sesleri</li>
+          <li>Uyarı (warning) ve game over jingle</li>
+          <li>Ses açma/kapama kalıcı (SharedPreferences)</li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top:16px">Animasyonlar bilinçli olarak <b>hızlı</b>: hareket 0.12 sn, patlama 0.18 sn, yerçekimi 0.08 sn. Akıcılık his için önemli — juice var ama oynanışı yavaşlatmıyor. Tüm boyutlandırma responsive: kutular ekran yüksekliğine göre hesaplanıyor, yatay dikdörtgen (~3:1) formda.</p>
+  </section>
+
+  <!-- 9. Monetization -->
+  <section id="monetization">
+    <div class="sec-head"><span class="sec-num">09</span><h2>Monetizasyon</h2></div>
+    <div class="grid c3">
+      <div class="card"><h3>🎁 Rewarded Continue</h3><p>Game over'da reklam izleyen oyuncu <b>ikinci şans</b> alır: her sütunun üstünden 8 kutu temizlenir, skor korunur. Run başına <b>1 kez</b>.</p></div>
+      <div class="card"><h3>📺 Interstitial</h3><p>Her <b>5 oyunda</b> bir, en az <b>90 sn</b> aralıkla gösterilir — akışı boğmadan dengeli frekans.</p></div>
+      <div class="card"><h3>🔓 Ad-Free Kodları</h3><p>Easter-egg promosyon kodları (örn. beta'cılar, aile) reklamı kalıcı kapatır. Kod listeden çıksa bile mevcut unlock korunur.</p></div>
+    </div>
+    <p style="margin-top:16px; font-size:13.5px; color:var(--ink-faint)">Reklam altyapısı: Google Mobile Ads + UMP consent + iOS ATT. Consent akışı non-blocking; reklamlar preload edilir. GDPR formu önce, ATT sonra — kullanıcıya net izin context'i için kritik sıralama.</p>
+  </section>
+
+  <!-- 10. Tech -->
+  <section id="tech">
+    <div class="sec-head"><span class="sec-num">10</span><h2>Teknik Mimari</h2></div>
+    <div class="grid c4">
+      <div class="card kpi"><div class="big">Flutter</div><div class="lbl">3.32.7 / Dart 3.8.1</div></div>
+      <div class="card kpi"><div class="big">Flame</div><div class="lbl">1.35.1 engine</div></div>
+      <div class="card kpi"><div class="big">3</div><div class="lbl">sütun · 5 renk</div></div>
+      <div class="card kpi"><div class="big">60fps</div><div class="lbl">hedef akış</div></div>
+    </div>
+    <div class="grid c2" style="margin-top:16px">
+      <div class="card"><h3>Sorumluluk Ayrımı</h3>
+        <ul class="clean">
+          <li><b>TripopGame</b> — durum, döngü, input ve orkestrasyon</li>
+          <li><b>Spawner</b> — satır/kutu üretimi, tutorial layout, özel kutu rolü</li>
+          <li><b>MatchResolver</b> — eşleşme tespiti</li>
+          <li><b>SpecialEffectsHandler</b> — özel efektler + zincir</li>
+          <li><b>AudioService / StorageService</b> — ses + kalıcılık</li>
+        </ul>
+      </div>
+      <div class="card"><h3>Tasarım Notları</h3>
+        <ul class="clean">
+          <li>İlk oyunda garantili tek-hamle-match tutorial layout'u</li>
+          <li>Yeni satırlar asla anında eşleşme üretmez (adil spawn)</li>
+          <li>Callback-tabanlı servis enjeksiyonu (test edilebilirlik)</li>
+          <li>Tüm dengeleme değerleri tek <code>GameConfig</code> dosyasında</li>
+          <li>Animasyon-state koruması: kuyruk + isAnimating flag</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11. Roadmap -->
+  <section id="roadmap">
+    <div class="sec-head"><span class="sec-num">11</span><h2>Yol Haritası</h2></div>
+    <div class="timeline">
+      <div class="tl-item done"><div class="ver">v1.0 · Yayında</div><h4>Çekirdek oyun + polish</h4><p>Tüm MVP mekanikleri, görsel/işitsel polish, özel kutular, reklam altyapısı, çok platform app icon.</p></div>
+      <div class="tl-item"><div class="ver">v1.1 · Planlanan</div><h4>Erişilebilirlik &amp; ayarlar</h4><p>Renk körü modu (sembol sistemi hazır), ayarlar ekranı, ek özel kutu varyasyonları.</p></div>
+      <div class="tl-item"><div class="ver">v1.2 · Backlog</div><h4>Analitik &amp; retention</h4><p>Firebase Analytics, günlük ödül döngüsü, liderlik tablosu / sosyal paylaşım.</p></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    Tripop — Game Design Document · v1.0 · Flutter + Flame · Tasarım &amp; geliştirme tek kişilik portföy projesi
+  </div>
+</footer>
+
+</body>
+</html>

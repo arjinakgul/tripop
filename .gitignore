@@ -44,3 +44,6 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 build/
+
+# Local agent settings — contain API keys in allow-listed commands
+.claude/settings.local.json
