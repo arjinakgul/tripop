@@ -33,6 +33,20 @@ func _ready() -> void:
 		# --lang=en / --lang=tr renders the run in that language.
 		if arg.begins_with("--lang="):
 			L.lang = L.resolve(arg.substr(7))
+		# --size=1290x2796 renders at an exact pixel size, for store screenshots.
+		# Borderless, because macOS clamps a titled window to the screen.
+		if arg.begins_with("--size="):
+			var parts := arg.substr(7).split("x")
+			if parts.size() == 2:
+				var window := get_window()
+				window.borderless = true
+				window.size = Vector2i(int(parts[0]), int(parts[1]))
+				window.position = Vector2i.ZERO
+		# --insets=59,34 gives the game a phone's top and bottom safe area.
+		if arg.begins_with("--insets="):
+			var insets := arg.substr(9).split(",")
+			if insets.size() == 2:
+				load("res://scripts/view/game.gd").safe_area_override = Vector2(float(insets[0]), float(insets[1]))
 	DirAccess.make_dir_recursive_absolute(_out_dir)
 	_run()
 

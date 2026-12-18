@@ -156,9 +156,16 @@ func _on_viewport_resized() -> void:
 	_build_layout()
 	_resync()
 
+## Top and bottom insets in viewport units, for rendering store screenshots on a
+## desktop, where the display's safe area says nothing about a phone. Negative
+## (the default) means "ask the display".
+static var safe_area_override := Vector2(-1.0, -1.0)
+
 ## The home-indicator inset on modern iPhones is about 34pt. The ported constant
 ## was a flat 20, which would have put the time bar underneath it.
 func _safe_area_bottom() -> float:
+	if safe_area_override.y >= 0.0:
+		return safe_area_override.y
 	var window := DisplayServer.window_get_size()
 	if window.y <= 0:
 		return 0.0
@@ -168,6 +175,8 @@ func _safe_area_bottom() -> float:
 	return maxf(inset, 0.0)
 
 func _safe_area_top() -> float:
+	if safe_area_override.x >= 0.0:
+		return maxf(safe_area_override.x, MIN_SAFE_TOP)
 	var window := DisplayServer.window_get_size()
 	if window.y <= 0:
 		return MIN_SAFE_TOP
