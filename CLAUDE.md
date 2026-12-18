@@ -104,6 +104,13 @@ Detaylar ve App Store Connect adımları için `godot/README.md`.
 - Dil: `scripts/core/l.gd` — İngilizce varsayılan, cihaz Türkçe ise Türkçe.
   Yeni metin eklerken iki dili de doldur; `test_continue.gd` eksik anahtarı yakalar.
 - İlk oyunda üç adımlı, girişi engellemeyen ipucu paneli (`Storage.ftue_completed`).
+- Android: `./godot/export_android.sh` -> `build/android/tripop.aab` (Play), `--apk` ile
+  telefona kurulacak debug APK. Paket `com.tripop`, Gradle build (AdMob AAR'ları yüzünden),
+  şablon `godot/android/` altına kurulur ve commit edilmez. İmza bilgisi
+  `godot/android-signing.env` içinden okunur (gitignore'da). Her yüklemede iki Android
+  preset'inde de `version/code` artırılmalı. `[admob]` altında Android uygulama kimliği
+  yoksa script release üretmeyi reddeder. Geri tuşu oyunu duraklatır, menüde uygulamadan çıkar.
+  Mağaza metinleri ve görseller `docs/play-store/`.
 - Simülatör: Godot'un simülatör kütüphanesi yalnızca x86_64, bu yüzden
   `xcodebuild ... -sdk iphonesimulator ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO` gerekir ve
   Rosetta altında oyun birkaç kat yavaş çalışır (açılış ~15 sn). Cihazda böyle değil.

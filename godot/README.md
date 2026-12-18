@@ -141,6 +141,33 @@ The export includes an iOS simulator slice, which makes `build/ios/` large
 (~370 MB). That is only there so you can run it in the Simulator; Xcode strips
 it when archiving, and the shipped app is far smaller.
 
+## Shipping to Google Play
+
+```bash
+./godot/export_android.sh          # signed release bundle -> build/android/tripop.aab
+./godot/export_android.sh --apk    # debug APK for a phone: adb install -r build/android/tripop-debug.apk
+```
+
+- Two presets share every setting but the format: `Android` (AAB, for Play) and
+  `Android APK` (for sideloading). Package `com.tripop`, min SDK 24, target SDK 36,
+  arm64-v8a + armeabi-v7a, immersive mode.
+- It is a Gradle build, because the AdMob plugin ships as AARs. The build
+  template is installed into `godot/android/` on demand and is not committed.
+- Signing: the upload key's path, alias and password come from
+  `godot/android-signing.env` (ignored by git); the header of the script lists
+  the three variables. Create the key once with
+  `keytool -genkeypair -v -keystore tripop-upload.jks -alias tripop-upload -keyalg RSA -keysize 2048 -validity 10000`
+  and keep it out of the repo. Play App Signing holds the real signing key, so a
+  lost upload key can be reset through Play support.
+- Before every upload, bump `version/code` in **both** Android presets.
+- The script refuses a release while `project.godot` has no
+  `general/android/app_id` under `[admob]`: without it the plugin falls back to
+  Google's sample app id. The Android ad units go in `LIVE_REWARDED` /
+  `LIVE_INTERSTITIAL` in `scripts/ads/admob_backend.gd`.
+- Android's back button pauses a run and leaves the app from the menu
+  (`scripts/main.gd`; `quit_on_go_back` is off).
+- Store text, data-safety answers and graphics: `docs/play-store/`.
+
 ## Things to know before shipping
 
 - **High scores reset.** Flutter kept them in `NSUserDefaults` under

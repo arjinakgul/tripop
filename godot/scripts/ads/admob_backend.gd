@@ -26,9 +26,11 @@ const TEST_INTERSTITIAL := {
 ## Production units. A platform with no entry falls back to the test unit.
 const LIVE_REWARDED := {
 	"iOS": "ca-app-pub-5415621372972301/7535645206",
+	"Android": "ca-app-pub-5415621372972301/4199243536",
 }
 const LIVE_INTERSTITIAL := {
 	"iOS": "ca-app-pub-5415621372972301/2033096570",
+	"Android": "ca-app-pub-5415621372972301/2170654023",
 }
 
 const CONSENT_TIMEOUT := 10.0

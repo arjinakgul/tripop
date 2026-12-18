@@ -44,3 +44,10 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		if _current != null and _current.has_method("pause_game"):
 			_current.pause_game()
+	# Android's back button: a run pauses instead of being thrown away; from the
+	# menu it leaves the app, as the system default would.
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _current != null and _current.has_method("pause_game"):
+			_current.pause_game()
+		else:
+			get_tree().quit()

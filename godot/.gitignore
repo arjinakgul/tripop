@@ -3,3 +3,8 @@
 /android/
 export/
 *.translation
+
+# Android upload key settings and keystores
+android-signing.env
+*.jks
+*.keystore
